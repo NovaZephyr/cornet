@@ -1,13 +1,25 @@
-# Cornet Music setup
+# Cornet Music
 
-Cornet Music keeps favorites, playlists, listening history, and its queue in the browser only. It does not write music-library data to Supabase.
+Cornet Music is a browser-first music experience inspired by the separation of concerns used by Beatbump. The route stays in Cornet's React + TanStack Router application and is rendered inside the Cornet Studio shell.
 
-## YouTube search
+## Current architecture
 
-In-app search uses YouTube Data API v3. Create a Google Cloud project, enable **YouTube Data API v3**, create an API key, and restrict the key to this API and the exact Cornet web referrers. Add it as `VITE_YOUTUBE_API_KEY` in the hosting provider's environment variables, then rebuild/redeploy. The browser key is visible to visitors, so referrer and API restrictions are required. Never use a private server credential here.
+- `src/components/CornetMusic.tsx`: page, queue controls, YouTube IFrame player and library UI.
+- `src/lib/music/youtube-music.ts`: isolated YouTube Music Innertube search adapter.
+- `src/lib/music/storage.ts`: local-only favorites, playlists and listening history.
+- `src/lib/music/types.ts`: normalized music entities.
+- `src/components/cornet-music-v2.css`: responsive Cornet Studio presentation.
 
-Without this key, Cornet can still play a pasted YouTube / YouTube Music URL through YouTube's official IFrame Player API and fetch its public oEmbed title/creator metadata, but it cannot display YouTube search results inside the app.
+## Privacy
 
-## Lyrics
+Favorites, playlists and listening history are stored in this browser's localStorage. They are not sent to Cornet's Supabase project. Clearing browser storage or using another browser/device will not sync this library. The library can be cleared from the page.
 
-Lyrics are requested directly from LRCLIB at runtime. Synced LRC lines are highlighted using the official YouTube IFrame Player API playback clock. Lyrics are not copied into Cornet's database or sent to Supabase. Availability and synchronization depend on the matching LRCLIB record and the source video's actual playback.
+## Search and playback limitations
+
+Search currently calls YouTube Music's undocumented Innertube endpoint from the browser. This endpoint is not a supported public API: Google can change it, restrict it, or block browser-origin requests. If the request fails, use the provided link to open the same query in YouTube Music.
+
+Playback uses YouTube's official IFrame Player API. It requires network access to YouTube and remains subject to video availability, embed restrictions, regional restrictions and browser autoplay policies. Cornet does not download or rehost music.
+
+## Next production step
+
+For a more reliable deployment, move Innertube search and stream resolution behind a small server-side provider adapter (for example a Cloudflare Worker) rather than relying on direct browser requests. Do not expose private credentials or use an untrusted public proxy. Keep the provider replaceable because Innertube is unofficial.
