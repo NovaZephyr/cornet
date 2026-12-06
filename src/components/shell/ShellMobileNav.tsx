@@ -24,6 +24,7 @@ export function ShellMobileNav({ user, username, active, shortsEnabled = false }
     : [
         { to: "/", label: "Inicio", icon: Home },
         { to: "/explore", label: "Explorar", icon: Compass },
+        { to: "/music", label: "Música", icon: Music2 },
         ...(shortsEnabled ? [{ to: "/shorts", label: "Shorts", icon: PlaySquare }] : []),
         { to: "/community", label: "Comunidad", icon: Users },
         { to: "/auth", label: "Tú", icon: UserIcon },
