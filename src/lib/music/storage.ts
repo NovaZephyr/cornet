@@ -60,15 +60,24 @@ async function withTrackStore<T>(
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(TRACK_STORE, mode);
     const request = operation(transaction.objectStore(TRACK_STORE));
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || new Error("No se pudo acceder a la biblioteca de audio."));
-    transaction.onabort = () => reject(transaction.error || new Error("La operación de audio fue cancelada."));
-    transaction.oncomplete = () => db.close();
-    transaction.onerror = () => reject(transaction.error || new Error("Falló el almacenamiento de audio."));
-  }).finally(() => {
-    if (db.objectStoreNames.contains(TRACK_STORE)) {
-      // The transaction completion handler closes the connection.
-    }
+    let result: T;
+    request.onsuccess = () => { result = request.result; };
+    request.onerror = () => {
+      db.close();
+      reject(request.error || new Error("No se pudo acceder a la biblioteca de audio."));
+    };
+    transaction.oncomplete = () => {
+      db.close();
+      resolve(result);
+    };
+    transaction.onabort = () => {
+      db.close();
+      reject(transaction.error || new Error("La operación de audio fue cancelada."));
+    };
+    transaction.onerror = () => {
+      db.close();
+      reject(transaction.error || new Error("Falló el almacenamiento de audio."));
+    };
   });
 }
 
