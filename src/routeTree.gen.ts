@@ -385,6 +385,7 @@ export interface FileRoutesById {
   '/experiments': typeof ExperimentsRoute
   '/explore': typeof ExploreRoute
   '/history': typeof HistoryRoute
+  '/music': typeof MusicRoute
   '/live': typeof LiveRouteWithChildren
   '/messages': typeof MessagesRoute
   '/new': typeof NewRoute
@@ -478,6 +479,7 @@ export interface FileRouteTypes {
     | '/experiments'
     | '/explore'
     | '/history'
+    | '/music'
     | '/messages'
     | '/new'
     | '/notifications'
@@ -522,6 +524,7 @@ export interface FileRouteTypes {
     | '/experiments'
     | '/explore'
     | '/history'
+    | '/music'
     | '/live'
     | '/messages'
     | '/new'
