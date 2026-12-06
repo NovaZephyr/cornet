@@ -83,10 +83,10 @@ export function CornetMusic() {
   useEffect(() => { if (audioRef.current) audioRef.current.volume = volume / 100; }, [volume]);
 
   const playTrack = (track: MusicTrack, addHistory = true) => {
-    if (track.source !== "local" || !track.audioUrl) { setError("Esta canción es un resultado de descubrimiento. Para reproducir audio independiente, importa un archivo local."); return; }
+    if (track.source !== "local" || !track.audioUrl) { audioRef.current?.pause(); setCurrent(null); setPlaying(false); setError("Esta canción es un resultado de descubrimiento. Para reproducir audio independiente, importa un archivo local."); return; }
     setError(""); setCurrent(track); setElapsed(0); setDuration(0); setExpanded(false);
     const audio = audioRef.current;
-    if (audio) { audio.src = track.audioUrl; audio.volume = volume / 100; void audio.play().catch(() => setError("El navegador no pudo reproducir este archivo.")); }
+    if (audio) { audio.src = track.audioUrl; void audio.play().catch(() => setError("El navegador no pudo reproducir este archivo.")); }
     if (addHistory) setHistory((items) => [track, ...items.filter((item) => item.videoId !== track.videoId)].slice(0, 50));
   };
   const importAudioFiles = (files: FileList | null) => {
