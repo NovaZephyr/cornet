@@ -60,7 +60,7 @@ async function withTrackStore<T>(
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(TRACK_STORE, mode);
     const request = operation(transaction.objectStore(TRACK_STORE));
-    let result: T;
+    let result: T | undefined;
     request.onsuccess = () => { result = request.result; };
     request.onerror = () => {
       db.close();
@@ -68,7 +68,7 @@ async function withTrackStore<T>(
     };
     transaction.oncomplete = () => {
       db.close();
-      resolve(result);
+      resolve(result as T);
     };
     transaction.onabort = () => {
       db.close();
