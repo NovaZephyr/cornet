@@ -39,6 +39,32 @@ type Platform = {
   featured?: boolean;
 };
 
+export function KeepAndroidOpenBanner() {
+  useEffect(() => {
+    const scriptId = 'keep-android-open-script';
+    
+    // Evita duplicar el script en StrictMode de React
+    if (document.getElementById(scriptId)) return;
+
+    const script = document.createElement('script');
+    script.id = scriptId;
+    script.src = 'https://keepandroidopen.org/banner.js?lang=es&size=mini&id=my-banner';
+    script.async = true;
+
+    document.body.appendChild(script);
+
+    return () => {
+      // Limpieza al desmontar el componente
+      const existingScript = document.getElementById(scriptId);
+      if (existingScript) {
+        existingScript.remove();
+      }
+    };
+  }, []);
+
+  return <div id="my-banner" />;
+}
+
 const API_URL = "https://api.github.com/repos/NovaZephyr/cornet-downloads/releases/latest";
 const RELEASES_URL = "https://github.com/NovaZephyr/cornet-downloads/releases";
 const CORNET_LOGO = "https://raw.githubusercontent.com/NovaZephyr/cornet-downloads/main/assets/cornet-icon.png";
