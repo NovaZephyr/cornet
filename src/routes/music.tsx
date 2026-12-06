@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { findCornetLyrics, type CornetLyricLine } from "@/lib/cornetMusicLyrics";
 import { createFileRoute } from "@tanstack/react-router";
 import {
-  Album, ArrowUpRight, AudioLines, ChevronDown, Disc3, Download, ExternalLink,
-  Heart, Home, Library, ListMusic, MoreHorizontal, Music2, Pause, Play, Plus,
-  Radio, Search, Settings2, Shuffle, SkipBack, SkipForward, Sparkles, Trash2, X, Youtube,
+  ArrowUpRight, AudioLines, ChevronDown, Disc3, Download, ExternalLink,
+  Heart, Home, Library, ListMusic, MoreHorizontal, Pause, Play, Plus,
+  Radio, Search, Shuffle, SkipBack, SkipForward, Sparkles, Trash2, X, Youtube,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,8 @@ type Section = "home" | "search" | "library" | "downloads" | "now-playing";
 
 type YouTubePlayer = {
   getCurrentTime: () => number;
+  playVideo: () => void;
+  pauseVideo: () => void;
   destroy: () => void;
 };
 type YouTubeApi = {
@@ -88,6 +90,7 @@ function MusicPage() {
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [lyricsError, setLyricsError] = useState("");
   const [currentTime, setCurrentTime] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
   const playerMountRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YouTubePlayer | null>(null);
   const queueRef = useRef<Track[]>(queue);
@@ -137,6 +140,7 @@ function MusicPage() {
             }, 350);
           },
           onStateChange: (event) => {
+            setIsPlaying(event.data === 1);
             if (event.data === 0) {
               setCurrentTime(0);
               const index = queueRef.current.findIndex((track) => track.id === current.id);
@@ -219,6 +223,7 @@ function MusicPage() {
 
   const startTrack = (track: Track, addToHistory = true) => {
     setCurrent(track);
+    setCurrentTime(0);
     setSection("now-playing");
     setExpanded(false);
     if (addToHistory) setHistory((items) => [track, ...items.filter((item) => item.id !== track.id)].slice(0, 30));
@@ -296,6 +301,12 @@ function MusicPage() {
     }
     return shuffled;
   });
+
+  const togglePlayback = () => {
+    if (!playerRef.current) return;
+    if (isPlaying) playerRef.current.pauseVideo();
+    else playerRef.current.playVideo();
+  };
 
   const playNext = () => {
     if (!queue.length || !current) return;
@@ -435,7 +446,7 @@ function MusicPage() {
 
         {current && <div className="cnm-mini-player">
           <button className="cnm-mini-current" onClick={() => setSection("now-playing")}><img src={thumbnail(current.id)} alt="" /><span><b>{current.title}</b><small>{current.artist}</small></span></button>
-          <div className="cnm-mini-center"><button onClick={playPrevious} aria-label="Anterior"><SkipBack /></button><button className="cnm-mini-open" onClick={() => setSection("now-playing")} aria-label="Abrir reproductor"><Play fill="currentColor" /></button><button onClick={playNext} aria-label="Siguiente"><SkipForward /></button></div>
+          <div className="cnm-mini-center"><button onClick={playPrevious} aria-label="Anterior"><SkipBack /></button><button className="cnm-mini-open" onClick={togglePlayback} aria-label={isPlaying ? "Pausar" : "Reproducir"}>{isPlaying ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}</button><button onClick={playNext} aria-label="Siguiente"><SkipForward /></button></div>
           <div className="cnm-mini-right"><button onClick={() => toggleSaved(current)} aria-label="Me gusta"><Heart fill={saved ? "currentColor" : "none"} /></button><button onClick={() => setExpanded(true)} aria-label="Ampliar reproductor"><Sparkles /></button><a href={current.url} target="_blank" rel="noreferrer" aria-label="Abrir en YouTube Music"><ExternalLink /></a></div>
           <button className="cnm-mini-expand" onClick={() => setSection("now-playing")} aria-label="Ver ahora suena"><ChevronDown /></button>
         </div>}
@@ -443,7 +454,7 @@ function MusicPage() {
         {expanded && current && <div className="cnm-immersive" role="dialog" aria-modal="true" aria-label="Reproductor ampliado">
           <button className="cnm-immersive-close" onClick={() => setExpanded(false)} aria-label="Cerrar"><X /></button>
           <div className="cnm-immersive-backdrop" style={{ backgroundImage: `linear-gradient(90deg,rgba(10,10,13,.92),rgba(10,10,13,.54)),url(${thumbnail(current.id)})` }} />
-          <div className="cnm-immersive-content"><img src={thumbnail(current.id)} alt="" /><div><span>AHORA SUENA</span><h2>{current.title}</h2><p>{current.artist}</p><div className="cnm-immersive-lyrics"><b>{lyrics?.synced.find((line,index) => currentTime >= line.time && currentTime < (lyrics.synced[index+1]?.time ?? Infinity))?.text ?? lyrics?.plain?.split("\\n")[0] ?? "La música en primer plano."}</b><small>{lyricsLoading ? "Buscando letras…" : lyricsError || "Letras proporcionadas por LRCLIB"}</small></div><div className="cnm-immersive-controls"><button onClick={playPrevious}><SkipBack /></button><button onClick={() => setExpanded(false)}><Pause /></button><button onClick={playNext}><SkipForward /></button></div><a href={current.url} target="_blank" rel="noreferrer">Abrir en YouTube Music <ArrowUpRight /></a></div></div>
+          <div className="cnm-immersive-content"><img src={thumbnail(current.id)} alt="" /><div><span>AHORA SUENA</span><h2>{current.title}</h2><p>{current.artist}</p><div className="cnm-immersive-lyrics"><b>{lyrics?.synced.find((line,index) => currentTime >= line.time && currentTime < (lyrics.synced[index+1]?.time ?? Infinity))?.text ?? lyrics?.plain?.split("\\n")[0] ?? "La música en primer plano."}</b><small>{lyricsLoading ? "Buscando letras…" : lyricsError || "Letras proporcionadas por LRCLIB"}</small></div><div className="cnm-immersive-controls"><button onClick={playPrevious}><SkipBack /></button><button onClick={togglePlayback}>{isPlaying ? <Pause /> : <Play />}</button><button onClick={playNext}><SkipForward /></button></div><a href={current.url} target="_blank" rel="noreferrer">Abrir en YouTube Music <ArrowUpRight /></a></div></div>
         </div>}
       </div>
     </AppShell>
