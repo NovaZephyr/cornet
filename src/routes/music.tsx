@@ -146,6 +146,15 @@ function MusicPage() {
       : playlist));
   };
 
+  const shuffleQueue = () => setQueue((items) => {
+    const shuffled = [...items];
+    for (let index = shuffled.length - 1; index > 0; index -= 1) {
+      const target = Math.floor(Math.random() * (index + 1));
+      [shuffled[index], shuffled[target]] = [shuffled[target], shuffled[index]];
+    }
+    return shuffled;
+  });
+
   const playNext = () => {
     if (!queue.length || !current) return;
     const index = queue.findIndex((track) => track.id === current.id);
@@ -271,7 +280,7 @@ function MusicPage() {
             <div className={`cnm-now-playing-page ${section !== "now-playing" ? "is-backgrounded" : ""}`}>
               <div className="cnm-now-top"><button onClick={() => setSection("home")}><ChevronDown /> Volver a escuchar</button><span>REPRODUCIENDO EN CORNET MUSIC</span><button onClick={() => setExpanded(true)}><Sparkles /> Vista inmersiva</button></div>
               <div className="cnm-now-layout">
-                <div className="cnm-now-art-column"><div className="cnm-now-art"><img src={thumbnail(current.id)} alt={current.title} /></div><div className="cnm-now-track"><div><b>{current.title}</b><span>{current.artist}</span></div><button className={saved ? "is-liked" : ""} onClick={() => toggleSaved(current)} aria-label="Me gusta"><Heart fill={saved ? "currentColor" : "none"} /></button></div><div className="cnm-now-player"><iframe key={current.id} src={embed} title="Reproductor oficial de YouTube" allow="autoplay; encrypted-media; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /></div><div className="cnm-now-actions"><button onClick={playPrevious}><SkipBack />Anterior</button><button onClick={() => setQueue((items) => items)}><Shuffle />Aleatorio</button><button onClick={playNext}>Siguiente<SkipForward /></button></div></div>
+                <div className="cnm-now-art-column"><div className="cnm-now-art"><img src={thumbnail(current.id)} alt={current.title} /></div><div className="cnm-now-track"><div><b>{current.title}</b><span>{current.artist}</span></div><button className={saved ? "is-liked" : ""} onClick={() => toggleSaved(current)} aria-label="Me gusta"><Heart fill={saved ? "currentColor" : "none"} /></button></div><div className="cnm-now-player"><iframe key={current.id} src={embed} title="Reproductor oficial de YouTube" allow="autoplay; encrypted-media; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /></div><div className="cnm-now-actions"><button onClick={playPrevious}><SkipBack />Anterior</button><button onClick={shuffleQueue}><Shuffle />Aleatorio</button><button onClick={playNext}>Siguiente<SkipForward /></button></div></div>
                 <div className="cnm-now-side"><div className="cnm-lyrics-heading"><span>LETRAS Y DETALLES</span><MoreHorizontal /></div><div className="cnm-lyrics-placeholder"><AudioLines /><b>Deja que la música hable.</b><p>Las letras sincronizadas no están disponibles mediante el reproductor insertado. Puedes consultar la información de la canción en YouTube Music.</p><a href={current.url} target="_blank" rel="noreferrer">Abrir canción en YouTube Music <ArrowUpRight /></a></div><div className="cnm-queue-card"><div><b>Tu cola</b><span>{queue.length} canciones</span></div>{queue.slice(0, 5).map((track, index) => <button key={track.id} onClick={() => startTrack(track)}><img src={thumbnail(track.id)} alt="" /><span><b>{track.title}</b><small>{track.artist}</small></span>{index === queue.findIndex((item) => item.id === current.id) ? <AudioLines /> : <Play />}</button>)}</div></div>
               </div>
             </div>
