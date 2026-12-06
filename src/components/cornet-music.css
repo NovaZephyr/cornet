@@ -247,3 +247,51 @@
 .cnm-local-data button{display:flex;align-items:center;gap:7px;padding:5px 0;border:0;background:transparent;color:#94847d;text-align:left;font:inherit;font-size:9px;cursor:pointer}
 .cnm-local-data button:hover{color:#f18b7d}
 .cnm-local-data button svg{width:12px;height:12px}
+
+/* Cornet Studio visual language: near-black surfaces, warm red accent, compact creator navigation. */
+.cn-shell--studio:has(.cnm-app) .cn-shell-main{padding:0!important}
+.cn-shell--studio:has(.cnm-app) .cn-shell-layout{min-height:calc(100vh - 60px)}
+.cnm-app{--cnm-bg:#0c0b0b;--cnm-panel:#171615;--cnm-panel-2:#211f1d;--cnm-line:rgba(255,255,255,.10);--cnm-accent:#f04438;background:#0c0b0b;color:#f7f4f2;font-family:inherit}
+.cnm-sidebar{background:#0c0b0b;border-right:1px solid #38201b}
+.cnm-brand-mark{background:#f04438;color:#fff;border-color:#f04438;border-radius:9px}
+.cnm-brand b{color:#ff7667}
+.cnm-primary-nav button.is-active,.cnm-playlist-nav button.is-active{background:#2b201e;box-shadow:inset 2px 0 #f04438}
+.cnm-primary-nav button.is-active svg{color:#ff604d}
+.cnm-main{background:#0c0b0b}
+.cnm-topbar{background:rgba(12,11,11,.92);border-color:#38201b}
+.cnm-searchbar{background:#171615;border-color:#38201b;border-radius:12px}
+.cnm-searchbar button,.cnm-search-large button,.cnm-paste-card button,.cnm-welcome-panel button,.cnm-accent-button{background:#f04438;color:#fff}
+.cnm-page-title .cnm-kicker,.cnm-section-heading>div>span,.cnm-link-panel>div>span{color:#ff7667}
+.cnm-welcome-panel,.cnm-link-panel,.cnm-search-large,.cnm-paste-card,.cnm-list-table,.cnm-queue-card,.cnm-lyrics-panel{background:#171615;border-color:#38201b;border-radius:16px}
+.cnm-welcome-art{background:linear-gradient(145deg,#f04438,#6e211d 65%,#171615)}
+.cnm-mix-grid>button{background:#171615;border-color:#38201b;border-radius:14px}
+.cnm-mix-liked,.cnm-mix-history,.cnm-mix-create{background:#2b201e;color:#ff7667}
+.cnm-track-title,.cnm-row-track{color:#f7f4f2}
+.cnm-cover-button{border-radius:12px}
+.cnm-now-art,.cnm-now-player{border-radius:16px}
+.cnm-now-player{position:relative;min-height:180px;aspect-ratio:16/9}
+.cnm-youtube-player,.cnm-youtube-player iframe{width:100%;height:100%;min-height:180px;border:0;border-radius:14px}
+.cnm-search-results{overflow:hidden;border:1px solid #38201b;border-radius:14px;background:#171615}
+.cnm-search-result{display:flex;min-height:68px;align-items:center;gap:13px;padding:9px 14px;border-bottom:1px solid rgba(255,255,255,.07)}
+.cnm-search-result:last-child{border-bottom:0}
+.cnm-search-result>img{width:48px;height:48px;border-radius:8px;object-fit:cover}
+.cnm-result-play{display:grid;width:34px;height:34px;place-items:center;border:0;border-radius:50%;background:#f04438;color:white}
+.cnm-result-play svg{width:15px}
+.cnm-search-status,.cnm-search-error{margin-top:14px;padding:15px 17px;border:1px solid #38201b;border-radius:13px;background:#171615;color:#c9bfbb;font-size:11px}
+.cnm-search-error{border-color:rgba(240,68,56,.35)}
+.cnm-search-error p{margin:6px 0 0;line-height:1.6}
+.cnm-search-error a{display:inline-flex;align-items:center;gap:6px;margin-top:10px;color:#ff7667;text-decoration:none}
+.cnm-search-error a svg{width:13px}
+.cnm-lyrics-panel{min-height:280px;max-height:520px;overflow:auto;padding:22px 18px;border:1px solid #38201b;background:linear-gradient(145deg,#171615,#100f0e)}
+.cnm-lyrics-lines{display:grid;gap:13px;text-align:center}
+.cnm-lyrics-lines p{margin:0;color:#827b77;font-size:clamp(13px,1.15vw,17px);font-weight:600;line-height:1.55;transition:color .2s,transform .2s}
+.cnm-lyrics-lines p.is-current{color:#fff;font-size:clamp(16px,1.4vw,21px);transform:scale(1.025);text-shadow:0 0 25px rgba(240,68,56,.25)}
+.cnm-lyrics-plain{margin:0;color:#e7dfdc;font:inherit;font-size:12px;line-height:1.9;white-space:pre-wrap}
+.cnm-lyrics-state{display:flex;min-height:240px;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+.cnm-lyrics-state>svg{width:30px;height:30px;color:#ff7667}
+.cnm-lyrics-state>b{font-size:12px}
+.cnm-lyrics-state>p{max-width:330px;margin:0;color:#a59a94;font-size:10px;line-height:1.7}
+.cnm-mini-player{background:rgba(23,22,21,.96);border-color:#49302a;border-radius:16px}
+.cnm-mini-center .cnm-mini-open{background:#f04438;color:white}
+.cnm-local-data{border-color:#38201b}
+@media(max-width:760px){.cnm-local-data{display:none}.cnm-search-result{gap:8px;padding:8px}.cnm-search-result>img{width:42px;height:42px}}
