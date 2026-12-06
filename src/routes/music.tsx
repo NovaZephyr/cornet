@@ -24,7 +24,7 @@ type YouTubePlayer = {
 type YouTubeApi = {
   Player: new (element: HTMLElement, options: {
     videoId: string;
-    playerVars: Record<string, number>;
+    playerVars: Record<string, string | number>;
     events: {
       onReady: () => void;
       onStateChange: (event: { data: number }) => void;
@@ -90,6 +90,8 @@ function MusicPage() {
   const [currentTime, setCurrentTime] = useState(0);
   const playerMountRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YouTubePlayer | null>(null);
+  const queueRef = useRef<Track[]>(queue);
+  queueRef.current = queue;
 
   useEffect(() => {
     setTracks(readStorage(STORAGE.tracks, []));
@@ -137,15 +139,12 @@ function MusicPage() {
           onStateChange: (event) => {
             if (event.data === 0) {
               setCurrentTime(0);
-              setQueue((items) => {
-                const index = items.findIndex((track) => track.id === current.id);
-                if (index >= 0 && items[index + 1]) {
-                  const next = items[index + 1];
-                  setCurrent(next);
-                  setHistory((historyItems) => [next, ...historyItems.filter((item) => item.id !== next.id)].slice(0, 30));
-                }
-                return items;
-              });
+              const index = queueRef.current.findIndex((track) => track.id === current.id);
+              const next = index >= 0 ? queueRef.current[index + 1] : undefined;
+              if (next) {
+                setCurrent(next);
+                setHistory((historyItems) => [next, ...historyItems.filter((item) => item.id !== next.id)].slice(0, 30));
+              }
             }
           },
         },
