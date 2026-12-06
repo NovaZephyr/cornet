@@ -174,10 +174,6 @@ function MusicPage() {
 
   const currentId = current?.id ?? "";
   const thumbnail = (id: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
-  const embed = useMemo(() => currentId
-    ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(currentId)}?autoplay=1&playsinline=1&rel=0&controls=1&enablejsapi=1`
-    : "", [currentId]);
-
   const searchYouTube = async (term: string) => {
     const value = term.trim();
     if (!value) return;
@@ -340,7 +336,7 @@ function MusicPage() {
   );
 
   return (
-    <AppShell fullscreen>
+    <AppShell studio>
       <div className="cnm-app">
         <aside className="cnm-sidebar">
           <div className="cnm-brand"><span className="cnm-brand-mark"><AudioLines /></span><span>CORNET <b>MUSIC</b></span></div>
