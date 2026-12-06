@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  AudioLines, Disc3, Heart, History, Library, ListMusic, Music2, Pause, Play,
-  Plus, Search, SkipBack, SkipForward, Shuffle, Trash2, Volume2, X,
+  AudioLines, Disc3, Heart, Library, ListMusic, Music2, Pause, Play,
+  Plus, Search, SkipBack, SkipForward, Trash2, Volume2, Upload, FolderOpen,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -10,13 +10,6 @@ import { musicStorage } from "@/lib/music/storage";
 import { searchYouTubeMusic } from "@/lib/music/youtube-music";
 import type { MusicPlaylist, MusicSection, MusicTrack } from "@/lib/music/types";
 import "./cornet-music-v2.css";
-
-type YTPlayer = {
-  playVideo(): void; pauseVideo(): void; stopVideo(): void; seekTo(seconds: number, allowSeekAhead: boolean): void;
-  getCurrentTime(): number; getDuration(): number; setVolume(value: number): void; destroy(): void;
-};
-type YTNamespace = { Player: new (element: HTMLElement, options: any) => YTPlayer };
-declare global { interface Window { YT?: YTNamespace; onYouTubeIframeAPIReady?: () => void } }
 
 const fallbackThumb = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 const formatTime = (value: number) => {
@@ -32,6 +25,7 @@ export function CornetMusic() {
   const [playlists, setPlaylists] = useState<MusicPlaylist[]>([]);
   const [history, setHistory] = useState<MusicTrack[]>([]);
   const [queue, setQueue] = useState<MusicTrack[]>([]);
+  const [localTracks, setLocalTracks] = useState<MusicTrack[]>([]);
   const [current, setCurrent] = useState<MusicTrack | null>(null);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -40,8 +34,8 @@ export function CornetMusic() {
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(75);
   const [expanded, setExpanded] = useState(false);
-  const mountRef = useRef<HTMLDivElement>(null);
-  const playerRef = useRef<YTPlayer | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const objectUrlsRef = useRef<string[]>([]);
   const queueRef = useRef(queue);
   const currentRef = useRef(current);
   queueRef.current = queue;
@@ -52,76 +46,59 @@ export function CornetMusic() {
     setPlaylists(musicStorage.playlists());
     setHistory(musicStorage.history());
   }, []);
-  useEffect(() => musicStorage.saveFavorites(favorites), [favorites]);
+  useEffect(() => musicStorage.saveFavorites(favorites.filter((track) => track.source !== "local")), [favorites]);
   useEffect(() => musicStorage.savePlaylists(playlists), [playlists]);
-  useEffect(() => musicStorage.saveHistory(history), [history]);
+  useEffect(() => musicStorage.saveHistory(history.filter((track) => track.source !== "local")), [history]);
 
   useEffect(() => {
-    if (!current || !mountRef.current) return;
-    let disposed = false;
-    let poll: number | undefined;
-    const mount = () => {
-      if (disposed || !window.YT?.Player || !mountRef.current) return;
-      playerRef.current?.destroy();
-      playerRef.current = new window.YT.Player(mountRef.current, {
-        videoId: current.videoId,
-        playerVars: { autoplay: 1, playsinline: 1, controls: 0, rel: 0, modestbranding: 1 },
-        events: {
-          onReady: (event: any) => {
-            event.target.setVolume(volume);
-            poll = window.setInterval(() => {
-              if (!disposed && playerRef.current) {
-                setElapsed(playerRef.current.getCurrentTime() || 0);
-                setDuration(playerRef.current.getDuration() || 0);
-              }
-            }, 500);
-          },
-          onStateChange: (event: any) => {
-            setPlaying(event.data === 1);
-            if (event.data === 0) {
-              const list = queueRef.current;
-              const index = list.findIndex((track) => track.videoId === currentRef.current?.videoId);
-              const next = list[index + 1];
-              if (next) playTrack(next, false);
-            }
-          },
-          onError: () => setError("YouTube no permitió reproducir este video. Prueba otra versión de la canción."),
-        },
-      });
+    const audio = new Audio();
+    audio.preload = "metadata";
+    audioRef.current = audio;
+    const onPlay = () => setPlaying(true);
+    const onPause = () => setPlaying(false);
+    const onTime = () => setElapsed(audio.currentTime || 0);
+    const onMetadata = () => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+    const onEnded = () => {
+      setPlaying(false);
+      const list = queueRef.current;
+      const index = list.findIndex((track) => track.videoId === currentRef.current?.videoId);
+      const nextTrack = list[index + 1];
+      if (nextTrack?.source === "local" && nextTrack.audioUrl) playTrack(nextTrack, false);
     };
-    if (window.YT?.Player) mount();
-    else {
-      const existing = document.querySelector<HTMLScriptElement>('script[src="https://www.youtube.com/iframe_api"]');
-      const begin = () => {
-        const previous = window.onYouTubeIframeAPIReady;
-        window.onYouTubeIframeAPIReady = () => { previous?.(); mount(); };
-      };
-      if (existing) begin();
-      else {
-        const script = document.createElement("script");
-        script.src = "https://www.youtube.com/iframe_api";
-        script.async = true;
-        script.onload = begin;
-        script.onerror = () => setError("No se pudo cargar el reproductor de YouTube.");
-        document.head.appendChild(script);
-      }
-    }
+    audio.addEventListener("play", onPlay);
+    audio.addEventListener("pause", onPause);
+    audio.addEventListener("timeupdate", onTime);
+    audio.addEventListener("loadedmetadata", onMetadata);
+    audio.addEventListener("ended", onEnded);
     return () => {
-      disposed = true;
-      if (poll) window.clearInterval(poll);
-      playerRef.current?.destroy();
-      playerRef.current = null;
+      audio.pause(); audio.removeAttribute("src"); audio.load();
+      audio.removeEventListener("play", onPlay); audio.removeEventListener("pause", onPause);
+      audio.removeEventListener("timeupdate", onTime); audio.removeEventListener("loadedmetadata", onMetadata);
+      audio.removeEventListener("ended", onEnded);
+      objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      objectUrlsRef.current = []; audioRef.current = null;
     };
-  }, [current?.videoId]);
+  }, []);
 
-  useEffect(() => { playerRef.current?.setVolume(volume); }, [volume]);
+  useEffect(() => { if (audioRef.current) audioRef.current.volume = volume / 100; }, [volume]);
 
   const playTrack = (track: MusicTrack, addHistory = true) => {
-    setError("");
-    setCurrent(track);
-    setElapsed(0);
-    setExpanded(false);
+    if (track.source !== "local" || !track.audioUrl) { setError("Esta canción es un resultado de descubrimiento. Para reproducir audio independiente, importa un archivo local."); return; }
+    setError(""); setCurrent(track); setElapsed(0); setDuration(0); setExpanded(false);
+    const audio = audioRef.current;
+    if (audio) { audio.src = track.audioUrl; audio.volume = volume / 100; void audio.play().catch(() => setError("El navegador no pudo reproducir este archivo.")); }
     if (addHistory) setHistory((items) => [track, ...items.filter((item) => item.videoId !== track.videoId)].slice(0, 50));
+  };
+  const importAudioFiles = (files: FileList | null) => {
+    if (!files?.length) return;
+    const accepted = Array.from(files).filter((file) => file.type.startsWith("audio/") || /\\.(mp3|m4a|aac|wav|flac|ogg|opus|weba|aiff)$/i.test(file.name));
+    const imported = accepted.map((file) => {
+      const url = URL.createObjectURL(file); objectUrlsRef.current.push(url);
+      return { id: crypto.randomUUID(), videoId: `local:${crypto.randomUUID()}`, title: file.name.replace(/\\.[^.]+$/, ""), artist: "Archivo local", album: "Este dispositivo", duration: "", addedAt: Date.now(), source: "local" as const, audioUrl: url };
+    });
+    setLocalTracks((items) => [...imported, ...items]);
+    if (imported[0]) playFromList(imported[0], [...imported, ...localTracks]);
+    if (!accepted.length) setError("No se encontraron archivos de audio compatibles.");
   };
   const playFromList = (track: MusicTrack, list: MusicTrack[]) => {
     setQueue(list);
@@ -161,8 +138,8 @@ export function CornetMusic() {
     setSection("library");
   };
   const playlistTracks = useMemo(() => new Map(playlists.map((playlist) => [playlist.id,
-    playlist.trackIds.map((id) => [...favorites, ...history].find((track) => track.videoId === id)).filter(Boolean) as MusicTrack[],
-  ])), [playlists, favorites, history]);
+    playlist.trackIds.map((id) => [...favorites, ...history, ...localTracks].find((track) => track.videoId === id)).filter(Boolean) as MusicTrack[],
+  ])), [playlists, favorites, history, localTracks]);
 
   const TrackRows = ({ items }: { items: MusicTrack[] }) => (
     <div className="cmv-track-list">{items.map((track, index) => (
@@ -197,11 +174,13 @@ export function CornetMusic() {
         {error && <div className="cmv-error" role="status">{error} <a href={`https://music.youtube.com/search?q=${encodeURIComponent(query)}`} target="_blank" rel="noreferrer">Abrir YouTube Music ↗</a></div>}
         {section === "home" && <div className="cmv-content">
           <section className="cmv-hero"><div><span>HECHO PARA ESCUCHAR</span><h2>Todo lo que te gusta.<br/><i>En un solo lugar.</i></h2><p>Busca música, crea tu colección y sigue escuchando.</p></div><div className="cmv-hero-art"><AudioLines size={86}/><Disc3 size={48}/></div></section>
+          <section className="cmv-section"><div className="cmv-section-head"><div><span>AUDIO INDEPENDIENTE</span><h2>Archivos de este dispositivo</h2></div><label className="cmv-upload-button"><Upload size={15}/> Importar audio<input type="file" accept="audio/*,.flac,.opus,.aiff" multiple onChange={(event) => { importAudioFiles(event.target.files); event.currentTarget.value = ""; }}/></label></div>{localTracks.length ? <TrackRows items={localTracks}/> : <div className="cmv-empty">Importa MP3, FLAC, WAV, M4A u OGG. Los archivos no se suben a Cornet.</div>}</section>
           <section className="cmv-section"><div className="cmv-section-head"><div><span>VUELVE A ESCUCHAR</span><h2>Reproducciones recientes</h2></div><button onClick={() => setSection("library")}>Ver biblioteca ↗</button></div>{history.length ? <TrackRows items={history.slice(0, 8)}/> : <div className="cmv-empty">Tu historial aparecerá aquí cuando reproduzcas música.</div>}</section>
           <section className="cmv-section"><div className="cmv-section-head"><div><span>GUARDADO EN ESTE DISPOSITIVO</span><h2>Tus favoritos</h2></div><button onClick={() => setSection("library")}>Ver todo ↗</button></div>{favorites.length ? <TrackRows items={favorites.slice(0, 6)}/> : <div className="cmv-empty">Guarda canciones con el corazón para encontrarlas aquí.</div>}</section>
         </div>}
         {section === "search" && <div className="cmv-content"><section className="cmv-section"><div className="cmv-section-head"><div><span>RESULTADOS</span><h2>{query ? `Resultados para “${query}”` : "Busca algo para escuchar"}</h2></div></div>{loading ? <div className="cmv-empty">Buscando en YouTube Music…</div> : results.length ? <TrackRows items={results}/> : !error && <div className="cmv-empty">Escribe una canción, artista o álbum en el buscador.</div>}</section></div>}
         {section === "library" && <div className="cmv-content">
+          <section className="cmv-section"><div className="cmv-section-head"><div><span>ARCHIVOS IMPORTADOS</span><h2>Audio local</h2></div><label className="cmv-upload-button"><Upload size={15}/> Importar<input type="file" accept="audio/*,.flac,.opus,.aiff" multiple onChange={(event) => { importAudioFiles(event.target.files); event.currentTarget.value = ""; }}/></label></div>{localTracks.length ? <TrackRows items={localTracks}/> : <div className="cmv-empty">No has importado archivos en esta sesión.</div>}</section>
           <section className="cmv-section"><div className="cmv-section-head"><div><span>COLECCIÓN</span><h2>Favoritos</h2></div></div>{favorites.length ? <TrackRows items={favorites}/> : <div className="cmv-empty">Todavía no tienes favoritos.</div>}</section>
           <section className="cmv-section"><div className="cmv-section-head"><div><span>PLAYLISTS</span><h2>Tus playlists</h2></div><Button onClick={createPlaylist}><Plus size={15}/> Crear playlist</Button></div>{playlists.length ? playlists.map((playlist) => <div className="cmv-playlist" key={playlist.id}><div><ListMusic/><span><b>{playlist.name}</b><small>{playlist.trackIds.length} canciones</small></span></div><Button variant="ghost" size="icon" onClick={() => setPlaylists((items) => items.filter((item) => item.id !== playlist.id))}><Trash2 size={16}/></Button></div>) : <div className="cmv-empty">Crea playlists personales. Se guardan localmente.</div>}</section>
           <section className="cmv-section"><div className="cmv-section-head"><div><span>ACTIVIDAD</span><h2>Historial</h2></div><button onClick={() => { setHistory([]); musicStorage.saveHistory([]); }}>Borrar historial</button></div>{history.length ? <TrackRows items={history}/> : <div className="cmv-empty">No hay reproducciones recientes.</div>}</section>
@@ -210,9 +189,8 @@ export function CornetMusic() {
       </main>
       {current && <div className={`cmv-player ${expanded ? "expanded" : ""}`}>
         <div className="cmv-now" onClick={() => setExpanded(!expanded)}><img src={current.thumbnail || fallbackThumb(current.videoId)} alt=""/><span><b>{current.title}</b><small>{current.artist}</small></span></div>
-        <div className="cmv-controls"><div><button onClick={previous} aria-label="Anterior"><SkipBack/></button><button className="cmv-play" onClick={() => { if (playing) playerRef.current?.pauseVideo(); else playerRef.current?.playVideo(); }} aria-label={playing ? "Pausar" : "Reproducir"}>{playing ? <Pause/> : <Play/>}</button><button onClick={next} aria-label="Siguiente"><SkipForward/></button></div><input aria-label="Progreso" type="range" min="0" max={Math.max(duration, 1)} value={Math.min(elapsed, duration || 1)} onChange={(event) => playerRef.current?.seekTo(Number(event.target.value), true)}/><small>{formatTime(elapsed)} / {formatTime(duration)}</small></div>
-        <div className="cmv-volume"><Volume2/><input aria-label="Volumen" type="range" min="0" max="100" value={volume} onChange={(event) => setVolume(Number(event.target.value))}/><button onClick={() => toggleFavorite(current)}><Heart/></button><button onClick={() => setExpanded(!expanded)}><X/></button></div>
-        <div className="cmv-iframe" ref={mountRef}/>
+        <div className="cmv-controls"><div><button onClick={previous} aria-label="Anterior"><SkipBack/></button><button className="cmv-play" onClick={() => { const audio = audioRef.current; if (!audio) return; if (playing) audio.pause(); else void audio.play().catch(() => setError("No se pudo reanudar el audio.")); }} aria-label={playing ? "Pausar" : "Reproducir"}>{playing ? <Pause/> : <Play/>}</button><button onClick={next} aria-label="Siguiente"><SkipForward/></button></div><input aria-label="Progreso" type="range" min="0" max={Math.max(duration, 1)} value={Math.min(elapsed, duration || 1)} onChange={(event) => { if (audioRef.current) audioRef.current.currentTime = Number(event.target.value); }}/><small>{formatTime(elapsed)} / {formatTime(duration)}</small></div>
+        <div className="cmv-volume"><Volume2/><input aria-label="Volumen" type="range" min="0" max="100" value={volume} onChange={(event) => setVolume(Number(event.target.value))}/><button onClick={() => toggleFavorite(current)}><Heart/></button><button onClick={() => setExpanded(!expanded)}><FolderOpen/></button></div>
       </div>}
       {!current && <div className="cmv-player-placeholder"><Music2/><span>Selecciona una canción para empezar a escuchar</span></div>}
     </div>
