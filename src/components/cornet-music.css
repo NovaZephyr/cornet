@@ -295,3 +295,24 @@
 .cnm-mini-center .cnm-mini-open{background:#f04438;color:white}
 .cnm-local-data{border-color:#38201b}
 @media(max-width:760px){.cnm-local-data{display:none}.cnm-search-result{gap:8px;padding:8px}.cnm-search-result>img{width:42px;height:42px}}
+
+.cnm-google-connect{display:flex;align-items:center;justify-content:center;gap:9px;width:calc(100% - 28px);margin:12px 14px;padding:10px;border:1px solid #49302a;border-radius:10px;background:#171615;color:#f7f4f2;font:inherit;font-size:11px;font-weight:650;cursor:pointer}
+.cnm-google-connect:hover{background:#2b201e;border-color:#f04438}
+.cnm-google-g{display:grid;width:19px;height:19px;place-items:center;border-radius:50%;background:#fff;color:#4285f4;font-size:13px;font-weight:800}
+.cnm-google-connected,.cnm-google-library-head{display:flex;align-items:center;gap:9px;padding:10px 14px;color:#f7f4f2}
+.cnm-google-connected img,.cnm-google-library-head img{width:30px;height:30px;border-radius:50%;object-fit:cover;background:#282321}
+.cnm-google-connected>span,.cnm-google-library-head>span{display:grid;min-width:0;flex:1;font-size:10px;font-weight:650}
+.cnm-google-connected small,.cnm-google-library-head small{overflow:hidden;color:#a59a94;font-size:9px;text-overflow:ellipsis}
+.cnm-google-connected button{border:0;background:transparent;color:#a59a94;cursor:pointer}
+.cnm-google-connected button svg{width:14px}
+.cnm-google-library{display:grid;gap:10px;padding:22px;border:1px solid #49302a;border-radius:15px;background:#171615}
+.cnm-google-library>b{font-size:15px}
+.cnm-google-library>p{max-width:600px;margin:0;color:#a59a94;font-size:11px;line-height:1.7}
+.cnm-google-library-head{margin:12px 0;border:1px solid #38201b;border-radius:12px;background:#171615}
+.cnm-google-playlists{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:14px 0 22px}
+.cnm-google-playlists>button{display:flex;align-items:center;gap:10px;min-width:0;padding:14px;border:1px solid #38201b;border-radius:12px;background:#171615;color:#f7f4f2;text-align:left;cursor:pointer}
+.cnm-google-playlists>button:hover{border-color:#f04438;background:#211918}
+.cnm-google-playlists>button>svg{width:22px;color:#ff7667}
+.cnm-google-playlists>button>span{display:grid;min-width:0}
+.cnm-google-playlists b{overflow:hidden;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.cnm-google-playlists small{color:#a59a94;font-size:9px}
