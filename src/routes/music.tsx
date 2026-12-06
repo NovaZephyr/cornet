@@ -16,6 +16,9 @@ export const Route = createFileRoute("/music")({ component: MusicPage });
 type Track = { id: string; title: string; artist: string; url: string; addedAt: number; duration?: number; album?: string };
 type Playlist = { id: string; name: string; trackIds: string[]; createdAt: number };
 type Section = "home" | "search" | "library" | "downloads" | "now-playing";
+type GoogleUser = { name?: string; email?: string; picture?: string };
+type GooglePlaylist = { id: string; snippet: { title: string; description?: string; thumbnails?: { default?: { url: string } } }; contentDetails?: { itemCount?: number } };
+type GoogleTrack = Track & { playlistTitle?: string };
 
 type YouTubePlayer = {
   getCurrentTime: () => number;
@@ -23,6 +26,9 @@ type YouTubePlayer = {
   pauseVideo: () => void;
   destroy: () => void;
 };
+type GoogleTokenClient = { requestAccessToken: (options?: { prompt?: string }) => void };
+type GoogleIdentity = { oauth2: { initTokenClient: (options: { client_id: string; scope: string; callback: (response: { access_token?: string; error?: string; expires_in?: number }) => void }) => GoogleTokenClient } };
+declare global { interface Window { google?: { accounts?: GoogleIdentity } } }
 type YouTubeApi = {
   Player: new (element: HTMLElement, options: {
     videoId: string;
@@ -91,6 +97,13 @@ function MusicPage() {
   const [lyricsError, setLyricsError] = useState("");
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [googleUser, setGoogleUser] = useState<GoogleUser | null>(null);
+  const [googlePlaylists, setGooglePlaylists] = useState<GooglePlaylist[]>([]);
+  const [googleTracks, setGoogleTracks] = useState<GoogleTrack[]>([]);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [googleError, setGoogleError] = useState("");
+  const [googleToken, setGoogleToken] = useState<string | null>(null);
+  const googleClientRef = useRef<GoogleTokenClient | null>(null);
   const playerMountRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YouTubePlayer | null>(null);
   const queueRef = useRef<Track[]>(queue);
@@ -174,6 +187,112 @@ function MusicPage() {
       playerRef.current = null;
     };
   }, [current?.id]);
+
+  const loadGoogleLibrary = async (token: string) => {
+    setGoogleLoading(true);
+    setGoogleError("");
+    try {
+      const headers = { Authorization: `Bearer ${token}` };
+      const [profileResponse, playlistsResponse, likedResponse] = await Promise.all([
+        fetch("https://www.googleapis.com/oauth2/v3/userinfo", { headers }),
+        fetch("https://www.googleapis.com/youtube/v3/playlists?part=snippet,contentDetails&mine=true&maxResults=50", { headers }),
+        fetch("https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&myRating=like&maxResults=50", { headers }),
+      ]);
+      if ([profileResponse, playlistsResponse, likedResponse].some((response) => response.status === 401 || response.status === 403)) {
+        throw new Error("Google no autorizó el acceso. Revisa el permiso YouTube readonly y la configuración OAuth.");
+      }
+      if (!profileResponse.ok || !playlistsResponse.ok || !likedResponse.ok) throw new Error("No se pudo leer la biblioteca de YouTube.");
+      const [profile, playlistData, likedData] = await Promise.all([profileResponse.json(), playlistsResponse.json(), likedResponse.json()]);
+      setGoogleUser(profile as GoogleUser);
+      setGooglePlaylists((playlistData.items ?? []) as GooglePlaylist[]);
+      setGoogleTracks((likedData.items ?? []).map((item: { id: string; snippet: { title: string; channelTitle: string }; contentDetails?: { duration?: string } }) => ({
+        id: item.id, title: item.snippet.title, artist: item.snippet.channelTitle,
+        url: `https://music.youtube.com/watch?v=${item.id}`, addedAt: Date.now(),
+      })));
+    } catch (error) {
+      setGoogleError(error instanceof Error ? error.message : "No se pudo conectar con Google.");
+      setGoogleUser(null);
+      setGooglePlaylists([]);
+      setGoogleTracks([]);
+      setGoogleToken(null);
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
+  const connectGoogle = () => {
+    const clientId = import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID as string | undefined;
+    if (!clientId) {
+      setGoogleError("Falta VITE_GOOGLE_OAUTH_CLIENT_ID. Crea un cliente OAuth de tipo Aplicación web en Google Cloud y añádelo a las variables de entorno.");
+      return;
+    }
+    const begin = () => {
+      if (!window.google?.accounts?.oauth2) {
+        setGoogleError("No se pudo cargar Google Identity Services. Desactiva bloqueadores y vuelve a intentarlo.");
+        return;
+      }
+      googleClientRef.current = window.google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: "openid email profile https://www.googleapis.com/auth/youtube.readonly",
+        callback: (response) => {
+          if (response.error || !response.access_token) {
+            setGoogleError(response.error ?? "Google no entregó un token de acceso.");
+            return;
+          }
+          setGoogleToken(response.access_token);
+          void loadGoogleLibrary(response.access_token);
+        },
+      });
+      googleClientRef.current.requestAccessToken({ prompt: "consent" });
+    };
+    if (window.google?.accounts?.oauth2) begin();
+    else {
+      const existing = document.querySelector<HTMLScriptElement>('script[src="https://accounts.google.com/gsi/client"]');
+      if (existing) {
+        existing.addEventListener("load", begin, { once: true });
+        if (window.google?.accounts?.oauth2) begin();
+      } else {
+        const script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        script.defer = true;
+        script.onload = begin;
+        script.onerror = () => setGoogleError("No se pudo cargar Google Identity Services.");
+        document.head.appendChild(script);
+      }
+    }
+  };
+
+  const disconnectGoogle = () => {
+    setGoogleToken(null);
+    setGoogleUser(null);
+    setGooglePlaylists([]);
+    setGoogleTracks([]);
+    setGoogleError("");
+    googleClientRef.current = null;
+  };
+
+  const loadGooglePlaylistTracks = async (playlistId: string) => {
+    if (!googleToken) return;
+    setGoogleLoading(true);
+    setGoogleError("");
+    try {
+      const response = await fetch(`https://www.googleapis.com/youtube/v3/playlistItems?part=snippet,contentDetails&playlistId=${encodeURIComponent(playlistId)}&maxResults=50`, {
+        headers: { Authorization: `Bearer ${googleToken}` },
+      });
+      if (!response.ok) throw new Error("No se pudo cargar esta playlist de YouTube.");
+      const data = await response.json();
+      const tracks = (data.items ?? []).map((item: { contentDetails: { videoId: string }; snippet: { title: string; videoOwnerChannelTitle?: string } }) => ({
+        id: item.contentDetails.videoId, title: item.snippet.title, artist: item.snippet.videoOwnerChannelTitle ?? "YouTube",
+        url: `https://music.youtube.com/watch?v=${item.contentDetails.videoId}`, addedAt: Date.now(),
+      }));
+      setGoogleTracks(tracks);
+    } catch (error) {
+      setGoogleError(error instanceof Error ? error.message : "Error al cargar la playlist.");
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
 
   const currentId = current?.id ?? "";
   const thumbnail = (id: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
@@ -360,14 +479,14 @@ function MusicPage() {
           <div className="cnm-sidebar-divider" />
           <div className="cnm-playlist-head"><span>PLAYLISTS</span><button onClick={createPlaylist} aria-label="Crear playlist"><Plus /></button></div>
           <div className="cnm-playlist-nav">
-            {playlists.map((playlist) => (
+            {googleUser && <div className="cnm-google-connected"><img src={googleUser.picture ?? ""} alt="" /><span>{googleUser.name ?? googleUser.email ?? "Google conectado"}<small>Biblioteca de YouTube</small></span><button onClick={disconnectGoogle} title="Desconectar Google"><X /></button></div>}{playlists.map((playlist) => (
               <button key={playlist.id} className={activePlaylist === playlist.id ? "is-active" : ""} onClick={() => { setActivePlaylist(playlist.id); setSection("library"); }}>
                 <span className="cnm-playlist-thumb"><ListMusic /></span><span className="cnm-playlist-name">{playlist.name}<small>{playlist.trackIds.length} canciones</small></span>
               </button>
             ))}
             {!playlists.length && <p className="cnm-sidebar-empty">Crea una playlist para organizar tu música.</p>}
           </div>
-          <a className="cnm-youtube-link" href="https://music.youtube.com/" target="_blank" rel="noreferrer"><Youtube />Abrir YouTube Music <ArrowUpRight /></a>
+          <button className="cnm-google-connect" onClick={googleUser ? disconnectGoogle : connectGoogle}>{googleUser ? <><X /> Desconectar Google</> : <><span className="cnm-google-g">G</span> Conectar con Google</>}</button><a className="cnm-youtube-link" href="https://music.youtube.com/" target="_blank" rel="noreferrer"><Youtube />Abrir YouTube Music <ArrowUpRight /></a>
           <div className="cnm-sidebar-bottom"><span>Una experiencia de Cornet</span><span className="cnm-version">MUSIC / 01</span></div><div className="cnm-local-data"><span><i /> DATOS SOLO EN ESTE DISPOSITIVO</span><button onClick={clearLocalMusicData} title="Borrar los datos locales de Music"><Trash2 /> Borrar datos locales</button></div>
         </aside>
 
@@ -379,7 +498,7 @@ function MusicPage() {
               <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="¿Qué quieres escuchar?" aria-label="Buscar música o pegar un enlace" />
               <button type="submit">Buscar</button>
             </form>
-            <a href="https://music.youtube.com/" target="_blank" rel="noreferrer" className="cnm-account-link" aria-label="Abrir YouTube Music"><ExternalLink /></a>
+            <button onClick={googleUser ? disconnectGoogle : connectGoogle} className="cnm-account-link" aria-label={googleUser ? "Desconectar Google" : "Conectar Google"}>{googleUser?.picture ? <img src={googleUser.picture} alt="" /> : <ExternalLink />}</button>
           </header>
 
           {section === "home" && (
@@ -422,8 +541,8 @@ function MusicPage() {
             <div className="cnm-page-content">
               <div className="cnm-page-title"><div><span className="cnm-kicker">TU COLECCIÓN PERSONAL</span><h1>{selectedPlaylist?.name ?? "Tu biblioteca"}</h1><p>{selectedPlaylist ? `${playlistTracks.length} canciones en esta playlist` : `${tracks.length} favoritos · ${history.length} reproducciones recientes`}</p></div><Button onClick={createPlaylist} className="cnm-accent-button"><Plus /> Nueva playlist</Button></div>
               {selectedPlaylist && <button className="cnm-back-link" onClick={() => setActivePlaylist(null)}><ChevronDown /> Volver a biblioteca</button>}
-              <section className="cnm-section"><div className="cnm-section-heading"><div><span>GUARDADAS</span><h2>{selectedPlaylist ? "Canciones de la playlist" : "Me gusta"}</h2></div></div>
-                {(selectedPlaylist ? playlistTracks : tracks).length ? <div className="cnm-list-table">{(selectedPlaylist ? playlistTracks : tracks).map((track, index) => <div className="cnm-list-row" key={track.id}><span className="cnm-row-index">{String(index + 1).padStart(2, "0")}</span><img src={thumbnail(track.id)} alt="" /><button className="cnm-row-track" onClick={() => startTrack(track)}><b>{track.title}</b><small>{track.artist}</small></button><span className="cnm-row-source">YouTube</span><button className="cnm-icon-button" onClick={() => toggleSaved(track)} title="Quitar de Me gusta"><Heart /></button></div>)}</div> : <div className="cnm-empty-state"><Heart /><b>Tu biblioteca está esperando.</b><p>Reproduce una canción desde un enlace y guárdala para encontrarla aquí.</p><Button onClick={() => setSection("search")}>Buscar música <Search /></Button></div>}
+              <section className="cnm-section"><div className="cnm-section-heading"><div><span>BIBLIOTECA PERSONAL</span><h2>{selectedPlaylist ? "Canciones de la playlist" : "Me gusta"}</h2></div></div>{!googleUser ? <div className="cnm-google-library"><b>Tu biblioteca de YouTube</b><p>Conecta Google para ver tus playlists y vídeos que te gustan. Cornet no guardará tu cuenta ni estos datos en sus servidores.</p><Button onClick={connectGoogle}>Continuar con Google</Button></div> : <><div className="cnm-google-library-head"><img src={googleUser.picture ?? ""} alt="" /><span><b>{googleUser.name ?? "Google conectado"}</b><small>{googleUser.email}</small></span><Button variant="outline" onClick={disconnectGoogle}>Desconectar</Button></div><div className="cnm-google-playlists">{googlePlaylists.map((playlist) => <button key={playlist.id} onClick={() => void loadGooglePlaylistTracks(playlist.id)}><ListMusic /><span><b>{playlist.snippet.title}</b><small>{playlist.contentDetails?.itemCount ?? 0} vídeos</small></span></button>)}</div><div className="cnm-section-heading"><div><span>DE TU CUENTA</span><h2>Vídeos que te gustan</h2></div></div>{googleLoading && <p className="cnm-muted-note">Cargando biblioteca de Google…</p>}{googleError && <p className="cnm-search-error">{googleError}</p>}</>}
+                {(googleUser ? googleTracks : selectedPlaylist ? playlistTracks : tracks).length ? <div className="cnm-list-table">{(googleUser ? googleTracks : selectedPlaylist ? playlistTracks : tracks).map((track, index) => <div className="cnm-list-row" key={track.id}><span className="cnm-row-index">{String(index + 1).padStart(2, "0")}</span><img src={thumbnail(track.id)} alt="" /><button className="cnm-row-track" onClick={() => startTrack(track)}><b>{track.title}</b><small>{track.artist}</small></button><span className="cnm-row-source">YouTube</span><button className="cnm-icon-button" onClick={() => startTrack(track)} title="Reproducir"><Play /></button></div>)} : <div className="cnm-empty-state"><Heart /><b>Tu biblioteca está esperando.</b><p>Reproduce una canción desde un enlace y guárdala para encontrarla aquí.</p><Button onClick={() => setSection("search")}>Buscar música <Search /></Button></div>}
               </section>
               {!selectedPlaylist && <section className="cnm-section"><div className="cnm-section-heading"><div><span>ACTIVIDAD</span><h2>Escuchado recientemente</h2></div></div>{history.length ? <div className="cnm-list-table">{history.slice(0, 8).map((track, index) => <div className="cnm-list-row" key={track.id}><span className="cnm-row-index">{String(index + 1).padStart(2, "0")}</span><img src={thumbnail(track.id)} alt="" /><button className="cnm-row-track" onClick={() => startTrack(track)}><b>{track.title}</b><small>{track.artist}</small></button><span className="cnm-row-source">Reciente</span><button className="cnm-icon-button" onClick={() => startTrack(track)}><Play /></button></div>)}</div> : <p className="cnm-muted-note">Tu historial aparecerá aquí.</p>}</section>}
             </div>
