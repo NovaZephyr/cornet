@@ -1,4 +1,4 @@
-import { Compass, Home, MessageCircle, Upload, User as UserIcon, Users, PlaySquare } from "lucide-react";
+import { Compass, Home, MessageCircle, Music2, Upload, User as UserIcon, Users, PlaySquare } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 
 type NavItem = { to: string; label: string; icon: typeof Home };
@@ -15,6 +15,7 @@ export function ShellMobileNav({ user, username, active, shortsEnabled = false }
     ? [
         { to: "/", label: "Inicio", icon: Home },
         { to: "/explore", label: "Explorar", icon: Compass },
+        { to: "/music", label: "Música", icon: Music2 },
         ...(shortsEnabled ? [{ to: "/shorts", label: "Shorts", icon: PlaySquare }] : []),
         { to: "/community", label: "Comunidad", icon: Users },
         { to: "/messages", label: "Mensajes", icon: MessageCircle },
