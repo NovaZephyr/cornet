@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
-  ExternalLink, Heart, ListMusic, Music2, Play, Search, SkipBack,
-  SkipForward, Youtube,
+  Album, ArrowUpRight, AudioLines, ChevronDown, Disc3, Download, ExternalLink,
+  Heart, Home, Library, ListMusic, MoreHorizontal, Music2, Pause, Play, Plus,
+  Radio, Search, Settings2, Shuffle, SkipBack, SkipForward, Sparkles, X, Youtube,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -11,188 +12,285 @@ import "@/components/cornet-music.css";
 
 export const Route = createFileRoute("/music")({ component: MusicPage });
 
-type SavedTrack = { id: string; title: string; url: string; savedAt: number };
+type Track = { id: string; title: string; artist: string; url: string; addedAt: number };
+type Playlist = { id: string; name: string; trackIds: string[]; createdAt: number };
+type Section = "home" | "search" | "library" | "downloads" | "now-playing";
 
-function getYouTubeId(value: string): string | null {
+const STORAGE = {
+  tracks: "cornet-music-library-v2",
+  playlists: "cornet-music-playlists-v1",
+  history: "cornet-music-history-v1",
+};
+
+function youtubeId(value: string): string | null {
   const input = value.trim();
-  if (/^[a-zA-Z0-9_-]{11}$/.test(input)) return input;
+  if (/^[\w-]{11}$/.test(input)) return input;
   try {
     const url = new URL(input);
-    const host = url.hostname.replace(/^www\./, "").replace(/^m\./, "");
+    const host = url.hostname.replace(/^(www\.|m\.)/, "");
     if (host === "youtu.be") return url.pathname.split("/").filter(Boolean)[0]?.slice(0, 11) ?? null;
-    if (host === "youtube.com" || host === "music.youtube.com" || host === "youtube-nocookie.com") {
-      const fromQuery = url.searchParams.get("v");
-      if (fromQuery) return fromQuery.slice(0, 11);
+    if (["youtube.com", "music.youtube.com", "youtube-nocookie.com"].includes(host)) {
+      const id = url.searchParams.get("v");
+      if (id) return id.slice(0, 11);
       const parts = url.pathname.split("/").filter(Boolean);
       const marker = parts.findIndex((part) => ["embed", "shorts", "live"].includes(part));
-      if (marker >= 0 && parts[marker + 1]) return parts[marker + 1].slice(0, 11);
+      if (marker >= 0) return parts[marker + 1]?.slice(0, 11) ?? null;
     }
-  } catch {
-    return null;
-  }
+  } catch { return null; }
   return null;
 }
 
+function readStorage<T,>(key: string, fallback: T): T {
+  try {
+    const value = window.localStorage.getItem(key);
+    return value ? JSON.parse(value) as T : fallback;
+  } catch { return fallback; }
+}
+
 function MusicPage() {
+  const [section, setSection] = useState<Section>("home");
   const [query, setQuery] = useState("");
-  const [source, setSource] = useState("");
-  const [videoId, setVideoId] = useState("");
-  const [title, setTitle] = useState("");
-  const [saved, setSaved] = useState<SavedTrack[]>([]);
+  const [pasteUrl, setPasteUrl] = useState("");
+  const [tracks, setTracks] = useState<Track[]>([]);
+  const [playlists, setPlaylists] = useState<Playlist[]>([]);
+  const [history, setHistory] = useState<Track[]>([]);
+  const [current, setCurrent] = useState<Track | null>(null);
+  const [queue, setQueue] = useState<Track[]>([]);
+  const [expanded, setExpanded] = useState(false);
+  const [activePlaylist, setActivePlaylist] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem("cornet-music-library-v1");
-      if (raw) setSaved(JSON.parse(raw) as SavedTrack[]);
-    } catch {
-      setSaved([]);
-    }
+    setTracks(readStorage(STORAGE.tracks, []));
+    setPlaylists(readStorage(STORAGE.playlists, []));
+    setHistory(readStorage(STORAGE.history, []));
     setReady(true);
   }, []);
 
   useEffect(() => {
-    if (ready) window.localStorage.setItem("cornet-music-library-v1", JSON.stringify(saved));
-  }, [saved, ready]);
+    if (!ready) return;
+    localStorage.setItem(STORAGE.tracks, JSON.stringify(tracks));
+    localStorage.setItem(STORAGE.playlists, JSON.stringify(playlists));
+    localStorage.setItem(STORAGE.history, JSON.stringify(history.slice(0, 30)));
+  }, [tracks, playlists, history, ready]);
 
-  const embedUrl = useMemo(
-    () => videoId ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&playsinline=1&rel=0` : "",
-    [videoId],
-  );
+  const currentId = current?.id ?? "";
+  const thumbnail = (id: string) => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
+  const embed = useMemo(() => currentId
+    ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(currentId)}?autoplay=1&playsinline=1&rel=0`
+    : "", [currentId]);
 
-  const openSearch = (term: string) => {
-    const clean = term.trim();
-    if (!clean) return;
-    window.open(`https://music.youtube.com/search?q=${encodeURIComponent(clean)}`, "_blank", "noopener,noreferrer");
+  const openYouTubeSearch = (term: string) => {
+    const value = term.trim();
+    if (!value) return;
+    window.open(`https://music.youtube.com/search?q=${encodeURIComponent(value)}`, "_blank", "noopener,noreferrer");
   };
 
-  const playSource = (value: string, label?: string) => {
-    const id = getYouTubeId(value);
+  const startTrack = (track: Track, addToHistory = true) => {
+    setCurrent(track);
+    setSection("now-playing");
+    setExpanded(false);
+    if (addToHistory) setHistory((items) => [track, ...items.filter((item) => item.id !== track.id)].slice(0, 30));
+  };
+
+  const addTrackFromUrl = (value: string) => {
+    const id = youtubeId(value);
     if (!id) {
-      setQuery(value);
-      openSearch(value);
+      openYouTubeSearch(value);
       return;
     }
-    setSource(value);
-    setVideoId(id);
-    setTitle(label || "Reproducción de YouTube");
+    const existing = [...tracks, ...history].find((track) => track.id === id);
+    const track: Track = existing ?? {
+      id,
+      title: "Nueva canción",
+      artist: "YouTube",
+      url: `https://music.youtube.com/watch?v=${id}`,
+      addedAt: Date.now(),
+    };
+    startTrack(track);
+    setTracks((items) => items.some((item) => item.id === id) ? items : [track, ...items]);
+    setQueue((items) => items.some((item) => item.id === id) ? items : [...items, track]);
+    setPasteUrl("");
+    setQuery("");
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const value = source.trim() || query.trim();
+    const value = query.trim();
     if (!value) return;
-    if (getYouTubeId(value)) playSource(value);
-    else openSearch(value);
+    if (youtubeId(value)) addTrackFromUrl(value);
+    else {
+      setSection("search");
+      openYouTubeSearch(value);
+    }
   };
 
-  const saveCurrent = () => {
-    if (!videoId) return;
-    const url = source || `https://music.youtube.com/watch?v=${videoId}`;
-    setSaved((items) => items.some((item) => item.id === videoId)
-      ? items
-      : [{ id: videoId, title: title || "Mi canción", url, savedAt: Date.now() }, ...items]);
+  const toggleSaved = (track: Track) => setTracks((items) =>
+    items.some((item) => item.id === track.id)
+      ? items.filter((item) => item.id !== track.id)
+      : [track, ...items],
+  );
+
+  const createPlaylist = () => {
+    const name = window.prompt("Nombre de la playlist");
+    if (!name?.trim()) return;
+    const playlist = { id: crypto.randomUUID(), name: name.trim(), trackIds: current ? [current.id] : [], createdAt: Date.now() };
+    setPlaylists((items) => [playlist, ...items]);
+    setActivePlaylist(playlist.id);
+    setSection("library");
   };
 
-  const isSaved = saved.some((item) => item.id === videoId);
+  const addToPlaylist = (playlistId: string, track: Track) => {
+    setPlaylists((items) => items.map((playlist) => playlist.id === playlistId
+      ? { ...playlist, trackIds: playlist.trackIds.includes(track.id) ? playlist.trackIds : [...playlist.trackIds, track.id] }
+      : playlist));
+  };
+
+  const playNext = () => {
+    if (!queue.length || !current) return;
+    const index = queue.findIndex((track) => track.id === current.id);
+    startTrack(queue[(index + 1 + queue.length) % queue.length]);
+  };
+  const playPrevious = () => {
+    if (!queue.length || !current) return;
+    const index = queue.findIndex((track) => track.id === current.id);
+    startTrack(queue[(index - 1 + queue.length) % queue.length]);
+  };
+
+  const saved = tracks.some((track) => track.id === currentId);
+  const selectedPlaylist = playlists.find((playlist) => playlist.id === activePlaylist);
+  const playlistTracks = selectedPlaylist ? selectedPlaylist.trackIds.map((id) => tracks.find((track) => track.id === id) ?? history.find((track) => track.id === id)).filter((track): track is Track => Boolean(track)) : [];
+  const quickPicks = [...tracks, ...history].filter((track, index, all) => all.findIndex((item) => item.id === track.id) === index).slice(0, 8);
+
+  const nav = [
+    { id: "home" as const, label: "Inicio", icon: Home },
+    { id: "search" as const, label: "Buscar", icon: Search },
+    { id: "library" as const, label: "Tu biblioteca", icon: Library },
+    { id: "downloads" as const, label: "Descargas", icon: Download },
+  ];
+
+  const trackCard = (track: Track, index: number) => (
+    <article className="cnm-track-card" key={track.id}>
+      <button className="cnm-cover-button" onClick={() => startTrack(track)} aria-label={`Reproducir ${track.title}`}>
+        <img src={thumbnail(track.id)} alt="" loading="lazy" />
+        <span><Play fill="currentColor" /></span>
+      </button>
+      <div className="cnm-track-meta">
+        <button onClick={() => startTrack(track)} className="cnm-track-title">{track.title}</button>
+        <span>{track.artist || "YouTube Music"}</span>
+      </div>
+      <button className="cnm-icon-button cnm-track-more" title="Añadir a playlist" onClick={() => playlists[0] && addToPlaylist(playlists[0].id, track)}><MoreHorizontal /></button>
+    </article>
+  );
 
   return (
-    <AppShell>
-      <main className="cn-music-page">
-        <header className="cn-music-heading">
-          <div className="cn-music-heading-icon"><Music2 /></div>
-          <div>
-            <p className="cn-music-eyebrow">CORNET · AUDIO</p>
-            <h1>Cornet Music</h1>
-            <p>Tu espacio para descubrir y escuchar música.</p>
+    <AppShell studio>
+      <div className="cnm-app">
+        <aside className="cnm-sidebar">
+          <div className="cnm-brand"><span className="cnm-brand-mark"><AudioLines /></span><span>CORNET <b>MUSIC</b></span></div>
+          <nav className="cnm-primary-nav" aria-label="Cornet Music">
+            {nav.map(({ id, label, icon: Icon }) => (
+              <button key={id} className={section === id || (id === "library" && section === "now-playing" && expanded) ? "is-active" : ""} onClick={() => { setSection(id); setExpanded(false); }}>
+                <Icon /><span>{label}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="cnm-sidebar-divider" />
+          <div className="cnm-playlist-head"><span>PLAYLISTS</span><button onClick={createPlaylist} aria-label="Crear playlist"><Plus /></button></div>
+          <div className="cnm-playlist-nav">
+            {playlists.map((playlist) => (
+              <button key={playlist.id} className={activePlaylist === playlist.id ? "is-active" : ""} onClick={() => { setActivePlaylist(playlist.id); setSection("library"); }}>
+                <span className="cnm-playlist-thumb"><ListMusic /></span><span className="cnm-playlist-name">{playlist.name}<small>{playlist.trackIds.length} canciones</small></span>
+              </button>
+            ))}
+            {!playlists.length && <p className="cnm-sidebar-empty">Crea una playlist para organizar tu música.</p>}
           </div>
-        </header>
+          <a className="cnm-youtube-link" href="https://music.youtube.com/" target="_blank" rel="noreferrer"><Youtube />Abrir YouTube Music <ArrowUpRight /></a>
+          <div className="cnm-sidebar-bottom"><span>Una experiencia de Cornet</span><span className="cnm-version">MUSIC / 01</span></div>
+        </aside>
 
-        <form className="cn-music-search" onSubmit={handleSubmit}>
-          <Search aria-hidden="true" />
-          <Input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Busca una canción, artista o pega un enlace de YouTube Music"
-            aria-label="Buscar música o pegar enlace de YouTube"
-          />
-          <Button type="submit" className="rounded-full"><Search className="mr-2 h-4 w-4" />Buscar</Button>
-        </form>
+        <main className="cnm-main">
+          <header className="cnm-topbar">
+            <div className="cnm-window-controls"><span /><span /><span /></div>
+            <form className="cnm-searchbar" onSubmit={submitSearch}>
+              <Search />
+              <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="¿Qué quieres escuchar?" aria-label="Buscar música o pegar un enlace" />
+              <button type="submit">Buscar</button>
+            </form>
+            <a href="https://music.youtube.com/" target="_blank" rel="noreferrer" className="cnm-account-link" aria-label="Abrir YouTube Music"><ExternalLink /></a>
+          </header>
 
-        <div className="cn-music-content">
-          <section className="cn-music-main-column">
-            <div className="cn-music-section-heading">
-              <div><span>REPRODUCTOR</span><h2>Escuchando ahora</h2></div>
-              {videoId && <Button variant="ghost" size="sm" onClick={saveCurrent} disabled={isSaved}><Heart className="mr-2 h-4 w-4" />{isSaved ? "Guardado" : "Guardar"}</Button>}
-            </div>
-
-            <div className="cn-music-player-card">
-              {embedUrl ? (
-                <>
-                  <div className="cn-music-embed-wrap">
-                    <iframe
-                      key={videoId}
-                      src={embedUrl}
-                      title="Reproductor de YouTube para Cornet Music"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      referrerPolicy="strict-origin-when-cross-origin"
-                      allowFullScreen
-                    />
-                  </div>
-                  <div className="cn-music-now-playing">
-                    <div className="cn-music-artwork"><Music2 /></div>
-                    <div className="cn-music-track-copy"><strong>{title || "Reproducción de YouTube"}</strong><span>Reproduciendo mediante el reproductor oficial de YouTube</span></div>
-                    <Button variant="ghost" size="icon" aria-label="Guardar canción" onClick={saveCurrent} disabled={isSaved}><Heart className={isSaved ? "fill-current text-primary" : ""} /></Button>
-                  </div>
-                </>
-              ) : (
-                <div className="cn-music-empty-player">
-                  <div className="cn-music-empty-art"><Music2 /></div>
-                  <h3>¿Qué quieres escuchar?</h3>
-                  <p>Busca en YouTube Music o pega aquí el enlace de una canción, álbum o video musical.</p>
-                  <Button onClick={() => openSearch(query || "música")} className="rounded-full"><Youtube className="mr-2 h-4 w-4" />Explorar YouTube Music</Button>
+          {section === "home" && (
+            <div className="cnm-page-content">
+              <div className="cnm-page-title"><div><span className="cnm-kicker">TU ESPACIO SONORO</span><h1>Inicio</h1><p>Vuelve a tus canciones y descubre algo nuevo.</p></div><span className="cnm-date-mark"><Disc3 /> CORNET MUSIC</span></div>
+              <section className="cnm-section">
+                <div className="cnm-section-heading"><div><span>REPRODUCCIÓN RECIENTE</span><h2>Escucha de nuevo</h2></div><button onClick={() => setSection("library")}>Ver biblioteca <ArrowUpRight /></button></div>
+                {quickPicks.length ? <div className="cnm-card-grid">{quickPicks.map(trackCard)}</div> : (
+                  <div className="cnm-welcome-panel"><div className="cnm-welcome-art"><AudioLines /></div><div><span>EMPIEZA A ESCUCHAR</span><h2>Tu música, en un solo lugar.</h2><p>Pega un enlace de YouTube o busca algo en YouTube Music para empezar tu biblioteca.</p><form onSubmit={(event) => { event.preventDefault(); addTrackFromUrl(pasteUrl); }}><Input value={pasteUrl} onChange={(event) => setPasteUrl(event.target.value)} placeholder="Pega un enlace de YouTube Music…" /><Button type="submit">Reproducir <Play /></Button></form></div></div>
+                )}
+              </section>
+              <section className="cnm-section">
+                <div className="cnm-section-heading"><div><span>HECHO PARA TI</span><h2>Atajos musicales</h2></div></div>
+                <div className="cnm-mix-grid">
+                  <button onClick={() => setSection("library")}><span className="cnm-mix-art cnm-mix-liked"><Heart /></span><span><b>Me gusta</b><small>{tracks.length} canciones guardadas</small></span><Play /></button>
+                  <button onClick={() => setSection("library")}><span className="cnm-mix-art cnm-mix-history"><Radio /></span><span><b>Tu historial</b><small>{history.length} reproducciones recientes</small></span><Play /></button>
+                  <button onClick={createPlaylist}><span className="cnm-mix-art cnm-mix-create"><Plus /></span><span><b>Nueva playlist</b><small>Organiza tus canciones</small></span><Plus /></button>
                 </div>
-              )}
-              <div className="cn-music-player-footer">
-                <span><span className="cn-music-live-dot" /> {videoId ? "REPRODUCTOR ACTIVO" : "LISTO PARA REPRODUCIR"}</span>
-                <span>Contenido servido por YouTube</span>
+              </section>
+              <section className="cnm-section cnm-link-panel">
+                <div><span>DESCUBRE MÁS</span><h2>Explora millones de canciones</h2><p>La búsqueda y el catálogo pertenecen a YouTube Music. Abre su experiencia para encontrar música y vuelve aquí para reproducir enlaces compatibles.</p></div>
+                <a href="https://music.youtube.com/" target="_blank" rel="noreferrer">Explorar catálogo <ArrowUpRight /></a>
+              </section>
+            </div>
+          )}
+
+          {section === "search" && (
+            <div className="cnm-page-content">
+              <div className="cnm-page-title"><div><span className="cnm-kicker">ENCUENTRA TU PRÓXIMA CANCIÓN</span><h1>Buscar música</h1><p>Busca en YouTube Music o pega un enlace para reproducirlo aquí.</p></div></div>
+              <form className="cnm-search-large" onSubmit={submitSearch}><Search /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Canciones, artistas, álbumes o enlaces…" /><Button type="submit">Buscar en YouTube Music <ArrowUpRight /></Button></form>
+              <form className="cnm-paste-card" onSubmit={(event) => { event.preventDefault(); addTrackFromUrl(pasteUrl); }}><div><Youtube /><span><b>Reproducir desde un enlace</b><small>Admite enlaces de YouTube, YouTube Music y youtu.be.</small></span></div><Input value={pasteUrl} onChange={(event) => setPasteUrl(event.target.value)} placeholder="https://music.youtube.com/watch?v=…" /><Button type="submit">Reproducir <Play /></Button></form>
+            </div>
+          )}
+
+          {section === "library" && (
+            <div className="cnm-page-content">
+              <div className="cnm-page-title"><div><span className="cnm-kicker">TU COLECCIÓN PERSONAL</span><h1>{selectedPlaylist?.name ?? "Tu biblioteca"}</h1><p>{selectedPlaylist ? `${playlistTracks.length} canciones en esta playlist` : `${tracks.length} favoritos · ${history.length} reproducciones recientes`}</p></div><Button onClick={createPlaylist} className="cnm-accent-button"><Plus /> Nueva playlist</Button></div>
+              {selectedPlaylist && <button className="cnm-back-link" onClick={() => setActivePlaylist(null)}><ChevronDown /> Volver a biblioteca</button>}
+              <section className="cnm-section"><div className="cnm-section-heading"><div><span>GUARDADAS</span><h2>{selectedPlaylist ? "Canciones de la playlist" : "Me gusta"}</h2></div></div>
+                {(selectedPlaylist ? playlistTracks : tracks).length ? <div className="cnm-list-table">{(selectedPlaylist ? playlistTracks : tracks).map((track, index) => <div className="cnm-list-row" key={track.id}><span className="cnm-row-index">{String(index + 1).padStart(2, "0")}</span><img src={thumbnail(track.id)} alt="" /><button className="cnm-row-track" onClick={() => startTrack(track)}><b>{track.title}</b><small>{track.artist}</small></button><span className="cnm-row-source">YouTube</span><button className="cnm-icon-button" onClick={() => toggleSaved(track)} title="Quitar de Me gusta"><Heart /></button></div>)}</div> : <div className="cnm-empty-state"><Heart /><b>Tu biblioteca está esperando.</b><p>Reproduce una canción desde un enlace y guárdala para encontrarla aquí.</p><Button onClick={() => setSection("search")}>Buscar música <Search /></Button></div>}
+              </section>
+              {!selectedPlaylist && <section className="cnm-section"><div className="cnm-section-heading"><div><span>ACTIVIDAD</span><h2>Escuchado recientemente</h2></div></div>{history.length ? <div className="cnm-list-table">{history.slice(0, 8).map((track, index) => <div className="cnm-list-row" key={track.id}><span className="cnm-row-index">{String(index + 1).padStart(2, "0")}</span><img src={thumbnail(track.id)} alt="" /><button className="cnm-row-track" onClick={() => startTrack(track)}><b>{track.title}</b><small>{track.artist}</small></button><span className="cnm-row-source">Reciente</span><button className="cnm-icon-button" onClick={() => startTrack(track)}><Play /></button></div>)}</div> : <p className="cnm-muted-note">Tu historial aparecerá aquí.</p>}</section>}
+            </div>
+          )}
+
+          {section === "downloads" && (
+            <div className="cnm-page-content"><div className="cnm-page-title"><div><span className="cnm-kicker">SIN CONEXIÓN</span><h1>Descargas</h1><p>La descarga offline no está disponible en esta integración.</p></div></div><div className="cnm-empty-state cnm-download-state"><Download /><b>Escucha sin conexión, próximamente</b><p>YouTube Music gestiona las descargas offline dentro de su propia aplicación y según tu suscripción.</p><a href="https://music.youtube.com/" target="_blank" rel="noreferrer">Abrir YouTube Music <ArrowUpRight /></a></div></div>
+          )}
+
+          {section === "now-playing" && current && (
+            <div className="cnm-now-playing-page">
+              <div className="cnm-now-top"><button onClick={() => setSection("home")}><ChevronDown /> Volver a escuchar</button><span>REPRODUCIENDO EN CORNET MUSIC</span><button onClick={() => setExpanded(true)}><Sparkles /> Vista inmersiva</button></div>
+              <div className="cnm-now-layout">
+                <div className="cnm-now-art-column"><div className="cnm-now-art"><img src={thumbnail(current.id)} alt={current.title} /></div><div className="cnm-now-track"><div><b>{current.title}</b><span>{current.artist}</span></div><button className={saved ? "is-liked" : ""} onClick={() => toggleSaved(current)} aria-label="Me gusta"><Heart fill={saved ? "currentColor" : "none"} /></button></div><div className="cnm-now-player"><iframe key={current.id} src={embed} title="Reproductor oficial de YouTube" allow="autoplay; encrypted-media; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /></div><div className="cnm-now-actions"><button onClick={playPrevious}><SkipBack />Anterior</button><button onClick={() => setQueue((items) => items)}><Shuffle />Aleatorio</button><button onClick={playNext}>Siguiente<SkipForward /></button></div></div>
+                <div className="cnm-now-side"><div className="cnm-lyrics-heading"><span>LETRAS Y DETALLES</span><MoreHorizontal /></div><div className="cnm-lyrics-placeholder"><AudioLines /><b>Deja que la música hable.</b><p>Las letras sincronizadas no están disponibles mediante el reproductor insertado. Puedes consultar la información de la canción en YouTube Music.</p><a href={current.url} target="_blank" rel="noreferrer">Abrir canción en YouTube Music <ArrowUpRight /></a></div><div className="cnm-queue-card"><div><b>Tu cola</b><span>{queue.length} canciones</span></div>{queue.slice(0, 5).map((track, index) => <button key={track.id} onClick={() => startTrack(track)}><img src={thumbnail(track.id)} alt="" /><span><b>{track.title}</b><small>{track.artist}</small></span>{index === queue.findIndex((item) => item.id === current.id) ? <AudioLines /> : <Play />}</button>)}</div></div>
               </div>
             </div>
+          )}
+        </main>
 
-            <section className="cn-music-tip">
-              <Youtube />
-              <div><strong>Conecta con YouTube Music</strong><p>Busca música en YouTube Music y abre una canción. Copia su enlace para reproducirla aquí con el reproductor oficial.</p></div>
-              <a href="https://music.youtube.com/" target="_blank" rel="noreferrer">Abrir <ExternalLink /></a>
-            </section>
-          </section>
+        {current && <div className="cnm-mini-player">
+          <button className="cnm-mini-current" onClick={() => setSection("now-playing")}><img src={thumbnail(current.id)} alt="" /><span><b>{current.title}</b><small>{current.artist}</small></span></button>
+          <div className="cnm-mini-center"><button onClick={playPrevious} aria-label="Anterior"><SkipBack /></button><button className="cnm-mini-open" onClick={() => setSection("now-playing")} aria-label="Abrir reproductor"><Play fill="currentColor" /></button><button onClick={playNext} aria-label="Siguiente"><SkipForward /></button></div>
+          <div className="cnm-mini-right"><button onClick={() => toggleSaved(current)} aria-label="Me gusta"><Heart fill={saved ? "currentColor" : "none"} /></button><button onClick={() => setExpanded(true)} aria-label="Ampliar reproductor"><Sparkles /></button><a href={current.url} target="_blank" rel="noreferrer" aria-label="Abrir en YouTube Music"><ExternalLink /></a></div>
+          <button className="cnm-mini-expand" onClick={() => setSection("now-playing")} aria-label="Ver ahora suena"><ChevronDown /></button>
+        </div>}
 
-          <aside className="cn-music-library">
-            <div className="cn-music-section-heading">
-              <div><span>TU COLECCIÓN</span><h2><ListMusic className="inline h-5 w-5 mr-2" />Biblioteca</h2></div>
-              <span className="cn-music-count">{saved.length}</span>
-            </div>
-            {saved.length ? (
-              <div className="cn-music-saved-list">
-                {saved.map((track) => (
-                  <article className="cn-music-saved-track" key={track.id}>
-                    <button className="cn-music-saved-play" onClick={() => playSource(track.url, track.title)} aria-label={`Reproducir ${track.title}`}><Play /></button>
-                    <div><strong>{track.title}</strong><span>YouTube Music</span></div>
-                    <button className="cn-music-remove" onClick={() => setSaved((items) => items.filter((item) => item.id !== track.id))} aria-label={`Quitar ${track.title}`}>×</button>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div className="cn-music-library-empty"><Heart /><strong>Tus favoritos aparecerán aquí</strong><p>Cuando estés reproduciendo una canción, pulsa Guardar para añadirla a tu biblioteca.</p></div>
-            )}
-          </aside>
-        </div>
-
-        <footer className="cn-music-disclaimer">
-          <span> <SkipBack /> </span>
-          <p>Cornet Music utiliza el reproductor insertado de YouTube. La disponibilidad, anuncios, restricciones de reproducción y controles dependen de YouTube.</p>
-          <span><SkipForward /></span>
-        </footer>
-      </main>
+        {expanded && current && <div className="cnm-immersive" role="dialog" aria-modal="true" aria-label="Reproductor ampliado">
+          <button className="cnm-immersive-close" onClick={() => setExpanded(false)} aria-label="Cerrar"><X /></button>
+          <div className="cnm-immersive-backdrop" style={{ backgroundImage: `linear-gradient(90deg,rgba(10,10,13,.92),rgba(10,10,13,.54)),url(${thumbnail(current.id)})` }} />
+          <div className="cnm-immersive-content"><img src={thumbnail(current.id)} alt="" /><div><span>AHORA SUENA</span><h2>{current.title}</h2><p>{current.artist}</p><div className="cnm-immersive-lyrics"><b>La música en primer plano.</b><small>Las letras no se pueden extraer del reproductor de YouTube.</small></div><div className="cnm-immersive-controls"><button onClick={playPrevious}><SkipBack /></button><button onClick={() => setExpanded(false)}><Pause /></button><button onClick={playNext}><SkipForward /></button></div><a href={current.url} target="_blank" rel="noreferrer">Abrir en YouTube Music <ArrowUpRight /></a></div></div>
+        </div>}
+      </div>
     </AppShell>
   );
 }
