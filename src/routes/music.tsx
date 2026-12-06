@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   Album, ArrowUpRight, AudioLines, ChevronDown, Disc3, Download, ExternalLink,
   Heart, Home, Library, ListMusic, MoreHorizontal, Music2, Pause, Play, Plus,
-  Radio, Search, Settings2, Shuffle, SkipBack, SkipForward, Sparkles, X, Youtube,
+  Radio, Search, Settings2, Shuffle, SkipBack, SkipForward, Sparkles, Trash2, X, Youtube,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -140,6 +140,19 @@ function MusicPage() {
     setSection("library");
   };
 
+  const clearLocalMusicData = () => {
+    if (!window.confirm("¿Borrar favoritos, playlists e historial guardados en este dispositivo? Esta acción no afecta tu cuenta de YouTube.")) return;
+    Object.values(STORAGE).forEach((key) => window.localStorage.removeItem(key));
+    setTracks([]);
+    setPlaylists([]);
+    setHistory([]);
+    setQueue([]);
+    setCurrent(null);
+    setActivePlaylist(null);
+    setExpanded(false);
+    setSection("home");
+  };
+
   const addToPlaylist = (playlistId: string, track: Track) => {
     setPlaylists((items) => items.map((playlist) => playlist.id === playlistId
       ? { ...playlist, trackIds: playlist.trackIds.includes(track.id) ? playlist.trackIds : [...playlist.trackIds, track.id] }
@@ -215,7 +228,7 @@ function MusicPage() {
             {!playlists.length && <p className="cnm-sidebar-empty">Crea una playlist para organizar tu música.</p>}
           </div>
           <a className="cnm-youtube-link" href="https://music.youtube.com/" target="_blank" rel="noreferrer"><Youtube />Abrir YouTube Music <ArrowUpRight /></a>
-          <div className="cnm-sidebar-bottom"><span>Una experiencia de Cornet</span><span className="cnm-version">MUSIC / 01</span></div>
+          <div className="cnm-sidebar-bottom"><span>Una experiencia de Cornet</span><span className="cnm-version">MUSIC / 01</span></div><div className="cnm-local-data"><span><i /> DATOS SOLO EN ESTE DISPOSITIVO</span><button onClick={clearLocalMusicData} title="Borrar los datos locales de Music"><Trash2 /> Borrar datos locales</button></div>
         </aside>
 
         <main className="cnm-main">
