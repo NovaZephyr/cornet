@@ -1,4 +1,4 @@
-import { Compass, History, Home, Info, ListVideo, MessageCircle, PlaySquare, Settings, Shield, Sparkles, Upload, Users } from "lucide-react";
+import { Compass, History, Home, Info, ListVideo, MessageCircle, Music2, PlaySquare, Settings, Shield, Sparkles, Upload, Users } from "lucide-react";
 import type { ComponentType } from "react";
 
 export type ShellNavItem = {
@@ -18,6 +18,7 @@ export function useShellNavigation({ pathname, authenticated, staff, shortsEnabl
   const items: ShellNavItem[] = [
     { to: "/", label: "Inicio", icon: Home },
     { to: "/explore", label: "Explorar", icon: Compass },
+    { to: "/music", label: "Música", icon: Music2 },
     ...(shortsEnabled ? [{ to: "/shorts", label: "Shorts", icon: PlaySquare }] : []),
     { to: "/series", label: "Series", icon: PlaySquare },
     { to: "/community", label: "Comunidad", icon: Users },
