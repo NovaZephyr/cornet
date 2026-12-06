@@ -239,7 +239,7 @@ function MusicPage() {
       url: `https://music.youtube.com/watch?v=${id}`,
       addedAt: Date.now(),
     };
-    void fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}&format=json`).then((response) => response.ok ? response.json() : null).then((meta) => { if (meta?.title) { const enriched = { ...track, title: meta.title, artist: meta.author_name ?? track.artist }; setCurrent((value) => value?.id === id ? enriched : value); setTracks((items) => items.map((item) => item.id === id ? enriched : item)); setHistory((items) => items.map((item) => item.id === id ? enriched : item)); } }).catch(() => undefined);
+    void fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}&format=json`).then((response) => response.ok ? response.json() : null).then((meta) => { if (meta?.title) { const enriched = { ...track, title: meta.title, artist: meta.author_name ?? track.artist }; setCurrent((value) => value?.id === id ? enriched : value); setTracks((items) => items.some((item) => item.id === id) ? items.map((item) => item.id === id ? enriched : item) : [enriched, ...items]); setHistory((items) => items.map((item) => item.id === id ? enriched : item)); setQueue((items) => items.map((item) => item.id === id ? enriched : item)); } }).catch(() => undefined);
     startTrack(track);
     setTracks((items) => items.some((item) => item.id === id) ? items : [track, ...items]);
     setQueue((items) => items.some((item) => item.id === id) ? items : [...items, track]);
