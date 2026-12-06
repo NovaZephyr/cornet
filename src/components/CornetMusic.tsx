@@ -6,7 +6,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { musicStorage } from "@/lib/music/storage";
+import { localAudioStorage, musicStorage } from "@/lib/music/storage";
 import { searchYouTubeMusic } from "@/lib/music/youtube-music";
 import type { MusicPlaylist, MusicSection, MusicTrack } from "@/lib/music/types";
 import "./cornet-music-v2.css";
@@ -35,7 +35,7 @@ export function CornetMusic() {
   const [volume, setVolume] = useState(75);
   const [expanded, setExpanded] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const objectUrlsRef = useRef<string[]>([]);
+  const objectUrlsRef = useRef<Map<string, string>>(new Map());
   const queueRef = useRef(queue);
   const currentRef = useRef(current);
   queueRef.current = queue;
@@ -45,6 +45,19 @@ export function CornetMusic() {
     setFavorites(musicStorage.favorites());
     setPlaylists(musicStorage.playlists());
     setHistory(musicStorage.history());
+    let cancelled = false;
+    void localAudioStorage.list().then((records) => {
+      if (cancelled) return;
+      const restored = records.map(({ track, blob }) => {
+        const audioUrl = URL.createObjectURL(blob);
+        objectUrlsRef.current.set(track.videoId, audioUrl);
+        return { ...track, audioUrl };
+      });
+      setLocalTracks(restored);
+    }).catch((cause) => {
+      if (!cancelled) setError(cause instanceof Error ? cause.message : "No se pudo restaurar tu biblioteca local.");
+    });
+    return () => { cancelled = true; };
   }, []);
   useEffect(() => musicStorage.saveFavorites(favorites.filter((track) => track.source !== "local")), [favorites]);
   useEffect(() => musicStorage.savePlaylists(playlists), [playlists]);
@@ -76,7 +89,7 @@ export function CornetMusic() {
       audio.removeEventListener("timeupdate", onTime); audio.removeEventListener("loadedmetadata", onMetadata);
       audio.removeEventListener("ended", onEnded);
       objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-      objectUrlsRef.current = []; audioRef.current = null;
+      objectUrlsRef.current.clear(); audioRef.current = null;
     };
   }, []);
 
@@ -89,17 +102,53 @@ export function CornetMusic() {
     if (audio) { audio.src = track.audioUrl; void audio.play().catch(() => setError("El navegador no pudo reproducir este archivo.")); }
     if (addHistory) setHistory((items) => [track, ...items.filter((item) => item.videoId !== track.videoId)].slice(0, 50));
   };
-  const importAudioFiles = (files: FileList | null) => {
+  const importAudioFiles = async (files: FileList | null) => {
     if (!files?.length) return;
-    const accepted = Array.from(files).filter((file) => file.type.startsWith("audio/") || /\\.(mp3|m4a|aac|wav|flac|ogg|opus|weba|aiff)$/i.test(file.name));
-    const imported = accepted.map((file) => {
-      const url = URL.createObjectURL(file); objectUrlsRef.current.push(url);
-      return { id: crypto.randomUUID(), videoId: `local:${crypto.randomUUID()}`, title: file.name.replace(/\\.[^.]+$/, ""), artist: "Archivo local", album: "Este dispositivo", duration: "", addedAt: Date.now(), source: "local" as const, audioUrl: url };
-    });
-    setLocalTracks((items) => [...imported, ...items]);
-    if (imported[0]) playFromList(imported[0], [...imported, ...localTracks]);
-    if (!accepted.length) setError("No se encontraron archivos de audio compatibles.");
+    const accepted = Array.from(files).filter((file) =>
+      file.type.startsWith("audio/") || /\\.(mp3|m4a|aac|wav|flac|ogg|opus|weba|aiff)$/i.test(file.name),
+    );
+    if (!accepted.length) { setError("No se encontraron archivos de audio compatibles."); return; }
+    setError("");
+    const imported: MusicTrack[] = [];
+    for (const file of accepted) {
+      const track: MusicTrack = {
+        id: crypto.randomUUID(), videoId: `local:${crypto.randomUUID()}`,
+        title: file.name.replace(/\\.[^.]+$/, ""), artist: "Archivo local",
+        album: "Este dispositivo", duration: "", addedAt: Date.now(), source: "local",
+      };
+      try {
+        await localAudioStorage.save(track, file);
+        const audioUrl = URL.createObjectURL(file);
+        objectUrlsRef.current.set(track.videoId, audioUrl);
+        imported.push({ ...track, audioUrl });
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : `No se pudo guardar ${file.name} en este dispositivo.`);
+      }
+    }
+    if (imported.length) {
+      setLocalTracks((items) => [...imported, ...items]);
+      playFromList(imported[0], [...imported, ...localTracks]);
+    }
   };
+
+  const removeLocalTrack = async (track: MusicTrack) => {
+    try {
+      await localAudioStorage.remove(track.videoId);
+      const url = objectUrlsRef.current.get(track.videoId);
+      if (url) URL.revokeObjectURL(url);
+      objectUrlsRef.current.delete(track.videoId);
+      if (currentRef.current?.videoId === track.videoId) {
+        audioRef.current?.pause();
+        if (audioRef.current) { audioRef.current.removeAttribute("src"); audioRef.current.load(); }
+        setCurrent(null); setPlaying(false); setElapsed(0); setDuration(0);
+      }
+      setLocalTracks((items) => items.filter((item) => item.videoId !== track.videoId));
+      setQueue((items) => items.filter((item) => item.videoId !== track.videoId));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo eliminar el archivo local.");
+    }
+  };
+
   const playFromList = (track: MusicTrack, list: MusicTrack[]) => {
     setQueue(list);
     playTrack(track);
@@ -145,12 +194,12 @@ export function CornetMusic() {
     <div className="cmv-track-list">{items.map((track, index) => (
       <div className={`cmv-track ${current?.videoId === track.videoId ? "is-current" : ""}`} key={track.videoId}>
         <button className="cmv-track-play" onClick={() => playFromList(track, items)} aria-label={`Reproducir ${track.title}`}>
-          <img src={track.thumbnail || fallbackThumb(track.videoId)} alt="" />
+          {track.thumbnail || track.source !== "local" ? <img src={track.thumbnail || fallbackThumb(track.videoId)} alt="" /> : <Music2 size={20}/>}
           <span>{current?.videoId === track.videoId && playing ? <AudioLines size={17}/> : <Play size={16}/>}</span>
         </button>
         <button className="cmv-track-meta" onClick={() => playFromList(track, items)}><b>{track.title}</b><small>{track.artist}</small></button>
         <small className="cmv-track-duration">{track.duration || (index === 0 ? " " : "")}</small>
-        <button className={`cmv-icon-button ${favorites.some((item) => item.videoId === track.videoId) ? "is-liked" : ""}`} onClick={() => toggleFavorite(track)} aria-label="Añadir a favoritos"><Heart size={17}/></button>
+        {track.source === "local" ? <button className="cmv-icon-button" onClick={() => void removeLocalTrack(track)} aria-label="Eliminar archivo local"><Trash2 size={17}/></button> : <button className={`cmv-icon-button ${favorites.some((item) => item.videoId === track.videoId) ? "is-liked" : ""}`} onClick={() => toggleFavorite(track)} aria-label="Añadir a favoritos"><Heart size={17}/></button>}
       </div>
     ))}</div>
   );
@@ -184,7 +233,7 @@ export function CornetMusic() {
           <section className="cmv-section"><div className="cmv-section-head"><div><span>COLECCIÓN</span><h2>Favoritos</h2></div></div>{favorites.length ? <TrackRows items={favorites}/> : <div className="cmv-empty">Todavía no tienes favoritos.</div>}</section>
           <section className="cmv-section"><div className="cmv-section-head"><div><span>PLAYLISTS</span><h2>Tus playlists</h2></div><Button onClick={createPlaylist}><Plus size={15}/> Crear playlist</Button></div>{playlists.length ? playlists.map((playlist) => <div className="cmv-playlist" key={playlist.id}><div><ListMusic/><span><b>{playlist.name}</b><small>{playlist.trackIds.length} canciones</small></span></div><Button variant="ghost" size="icon" onClick={() => setPlaylists((items) => items.filter((item) => item.id !== playlist.id))}><Trash2 size={16}/></Button></div>) : <div className="cmv-empty">Crea playlists personales. Se guardan localmente.</div>}</section>
           <section className="cmv-section"><div className="cmv-section-head"><div><span>ACTIVIDAD</span><h2>Historial</h2></div><button onClick={() => { setHistory([]); musicStorage.saveHistory([]); }}>Borrar historial</button></div>{history.length ? <TrackRows items={history}/> : <div className="cmv-empty">No hay reproducciones recientes.</div>}</section>
-          <div className="cmv-privacy"><span>PRIVACIDAD</span><p>Favoritos, playlists e historial permanecen en el almacenamiento local de este navegador. Cornet no los sincroniza con Supabase.</p><Button variant="outline" onClick={() => { if (confirm("¿Borrar toda tu biblioteca musical local?")) { musicStorage.clear(); setFavorites([]); setPlaylists([]); setHistory([]); } }}><Trash2 size={15}/> Borrar biblioteca local</Button></div>
+          <div className="cmv-privacy"><span>PRIVACIDAD</span><p>Favoritos, playlists e historial permanecen en el almacenamiento local de este navegador. Cornet no los sincroniza con Supabase.</p><Button variant="outline" onClick={() => { if (confirm("¿Borrar toda tu biblioteca musical local, incluidos los archivos importados?")) { musicStorage.clear(); void localAudioStorage.clear().then(() => { objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url)); objectUrlsRef.current.clear(); audioRef.current?.pause(); if (audioRef.current) { audioRef.current.removeAttribute("src"); audioRef.current.load(); } setLocalTracks([]); setCurrent(null); setPlaying(false); setQueue([]); }).catch((cause) => setError(cause instanceof Error ? cause.message : "No se pudo borrar el audio local.")); setFavorites([]); setPlaylists([]); setHistory([]); } }}><Trash2 size={15}/> Borrar biblioteca local</Button></div>
         </div>}
       </main>
       {current && <div className={`cmv-player ${expanded ? "expanded" : ""}`}>
