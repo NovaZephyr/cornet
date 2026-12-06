@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - Treat external moderation fields as optional and use the existing untyped RPC bridge for pending moderation RPCs; generated Supabase types remain authoritative and must not be falsified to conceal unapplied migrations.
+- Keep Deno's root configuration set to automatic npm dependency resolution so Supabase Edge Function imports resolve consistently.

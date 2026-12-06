@@ -202,7 +202,7 @@ function LiveStudio() {
                 Prepara tu directo, conecta OBS y controla tu transmisión desde un solo lugar.
               </p>
             </div>
-            <Link to="/live/" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+            <Link to="/live" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
               Explorar directos <ArrowUpRight className="h-4 w-4" />
             </Link>
           </div>

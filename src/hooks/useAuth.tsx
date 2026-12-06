@@ -3,6 +3,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { rememberAccount } from "@/lib/account-switcher";
+import { normalizeSocialLinks } from "@/components/SocialLinksEditor";
 import "@/lib/social-links-runtime";
 
 export type AppRole = "admin" | "moderator" | "partner" | "user";
@@ -39,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (requestId !== loadRequestRef.current || currentUserIdRef.current !== uid) return;
       if (profileError) console.error("[Cornet] profile load failed", profileError);
       if (rolesError) console.error("[Cornet] role load failed", rolesError);
-      const nextProfile = (p as Profile) ?? null;
+      const nextProfile = p ? { ...p, social_links: normalizeSocialLinks(p.social_links) } as Profile : null;
       const nextRoles = ((r ?? []) as { role: AppRole }[]).map((x) => x.role);
       setProfile(nextProfile);
       setRoles(nextRoles);
