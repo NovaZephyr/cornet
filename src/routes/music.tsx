@@ -184,7 +184,7 @@ function MusicPage() {
   );
 
   return (
-    <AppShell studio>
+    <AppShell fullscreen>
       <div className="cnm-app">
         <aside className="cnm-sidebar">
           <div className="cnm-brand"><span className="cnm-brand-mark"><AudioLines /></span><span>CORNET <b>MUSIC</b></span></div>
