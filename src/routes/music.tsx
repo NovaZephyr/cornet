@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
-  ExternalLink, Heart, ListMusic, Music2, Play, Plus, Search, SkipBack,
+  ExternalLink, Heart, ListMusic, Music2, Play, Search, SkipBack,
   SkipForward, Youtube,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import "@/components/cornet-music.css";
 
 export const Route = createFileRoute("/music")({ component: MusicPage });
 
