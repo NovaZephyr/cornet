@@ -267,8 +267,8 @@ function MusicPage() {
             <div className="cnm-page-content"><div className="cnm-page-title"><div><span className="cnm-kicker">SIN CONEXIÓN</span><h1>Descargas</h1><p>La descarga offline no está disponible en esta integración.</p></div></div><div className="cnm-empty-state cnm-download-state"><Download /><b>Escucha sin conexión, próximamente</b><p>YouTube Music gestiona las descargas offline dentro de su propia aplicación y según tu suscripción.</p><a href="https://music.youtube.com/" target="_blank" rel="noreferrer">Abrir YouTube Music <ArrowUpRight /></a></div></div>
           )}
 
-          {section === "now-playing" && current && (
-            <div className="cnm-now-playing-page">
+          {current && (
+            <div className={`cnm-now-playing-page ${section !== "now-playing" ? "is-backgrounded" : ""}`}>
               <div className="cnm-now-top"><button onClick={() => setSection("home")}><ChevronDown /> Volver a escuchar</button><span>REPRODUCIENDO EN CORNET MUSIC</span><button onClick={() => setExpanded(true)}><Sparkles /> Vista inmersiva</button></div>
               <div className="cnm-now-layout">
                 <div className="cnm-now-art-column"><div className="cnm-now-art"><img src={thumbnail(current.id)} alt={current.title} /></div><div className="cnm-now-track"><div><b>{current.title}</b><span>{current.artist}</span></div><button className={saved ? "is-liked" : ""} onClick={() => toggleSaved(current)} aria-label="Me gusta"><Heart fill={saved ? "currentColor" : "none"} /></button></div><div className="cnm-now-player"><iframe key={current.id} src={embed} title="Reproductor oficial de YouTube" allow="autoplay; encrypted-media; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen /></div><div className="cnm-now-actions"><button onClick={playPrevious}><SkipBack />Anterior</button><button onClick={() => setQueue((items) => items)}><Shuffle />Aleatorio</button><button onClick={playNext}>Siguiente<SkipForward /></button></div></div>
