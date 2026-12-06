@@ -4,9 +4,9 @@ Cornet Music is a browser-first music experience inspired by Beatbump's separati
 
 ## Current architecture
 
-- `src/components/CornetMusic.tsx`: page, queue controls, YouTube IFrame player and library UI.
+- `src/components/CornetMusic.tsx`: Cornet Studio music page, independent HTML audio player, queue controls and local library UI.
 - `src/lib/music/youtube-music.ts`: typed client for the Cornet Music Search Worker.
-- `src/lib/music/storage.ts`: local-only favorites, playlists and listening history.
+- `src/lib/music/storage.ts`: localStorage metadata plus IndexedDB blob storage for imported audio files.
 - `src/lib/music/types.ts`: normalized music entities.
 - `src/components/cornet-music-v2.css`: responsive Cornet Studio presentation.
 - `workers/music-search/src/index.js`: Cloudflare Worker that calls the unofficial YouTube Music Innertube search endpoint.
@@ -24,17 +24,20 @@ This is a server-side adapter, not an official YouTube Music API. Innertube is u
 
 ## Privacy
 
-Favorites, playlists and listening history remain in this browser's localStorage. They are not sent to Cornet's Supabase project. Clearing browser storage or using another browser/device will not sync this library.
+Favorites, playlists and listening history remain in this browser's localStorage. Imported audio file blobs are stored in IndexedDB (`cornet-music-library`, object store `local-audio`). Temporary object URLs are recreated when Cornet Music loads and are never persisted. The app requests persistent browser storage when the Storage API supports it, but the browser may still deny the request or remove site data under user/browser storage management. Audio files and library data are not sent to Cornet's Supabase project. Clearing site data or using another browser/device will not sync this library.
 
 ## Playback limitations
 
-Playback uses YouTube's official IFrame Player API. It plays a YouTube video in an embedded player; it is not an independent audio-stream resolver. Playback remains subject to video availability, embed restrictions, regional restrictions and browser autoplay policies. Cornet does not download or rehost music.
+Imported local files play through the browser's native `HTMLAudioElement`, independently of YouTube's player. The user selects files from their device; Cornet stores their blobs locally in IndexedDB and does not upload or rehost them. YouTube Music search remains discovery-only: search results do not provide direct audio streams. Playback of local files remains subject to browser codec support and autoplay policies.
 
 ## Operational checks
 
 1. Open the Worker `/health` URL and confirm it returns JSON with `ok: true`.
 2. Send a POST request to `/v1/search` with a query and confirm that the response contains a `tracks` array.
 3. Test `/music` in both the Lovable preview and production domain.
-4. If upstream search breaks, update only the Worker provider adapter; keep the browser contract stable.
+4. Import a small audio file, reload `/music`, and confirm the file remains listed and playable.
+5. Remove one imported file and confirm it disappears after reloading.
+6. Clear the local music library and confirm both localStorage metadata and IndexedDB audio blobs are removed.
+7. If upstream search breaks, update only the Worker provider adapter; keep the browser contract stable.
 
 No music library data or listening history should be added to Supabase.
