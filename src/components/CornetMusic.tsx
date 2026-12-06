@@ -115,7 +115,7 @@ export function CornetMusic() {
   };
   const previous = () => {
     if (!current) return;
-    if (elapsed > 3) { playerRef.current?.seekTo(0, true); return; }
+    if (elapsed > 3) { if (audioRef.current) audioRef.current.currentTime = 0; return; }
     const index = queue.findIndex((track) => track.videoId === current.videoId);
     if (index > 0) playTrack(queue[index - 1]);
   };
