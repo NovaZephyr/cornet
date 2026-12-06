@@ -1,0 +1,220 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  AudioLines, Disc3, Heart, History, Library, ListMusic, Music2, Pause, Play,
+  Plus, Search, SkipBack, SkipForward, Shuffle, Trash2, Volume2, X,
+} from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { musicStorage } from "@/lib/music/storage";
+import { searchYouTubeMusic } from "@/lib/music/youtube-music";
+import type { MusicPlaylist, MusicSection, MusicTrack } from "@/lib/music/types";
+import "./cornet-music-v2.css";
+
+type YTPlayer = {
+  playVideo(): void; pauseVideo(): void; stopVideo(): void; seekTo(seconds: number, allowSeekAhead: boolean): void;
+  getCurrentTime(): number; getDuration(): number; setVolume(value: number): void; destroy(): void;
+};
+type YTNamespace = { Player: new (element: HTMLElement, options: any) => YTPlayer };
+declare global { interface Window { YT?: YTNamespace; onYouTubeIframeAPIReady?: () => void } }
+
+const fallbackThumb = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+const formatTime = (value: number) => {
+  if (!Number.isFinite(value) || value < 0) return "0:00";
+  return `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, "0")}`;
+};
+
+export function CornetMusic() {
+  const [section, setSection] = useState<MusicSection>("home");
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<MusicTrack[]>([]);
+  const [favorites, setFavorites] = useState<MusicTrack[]>([]);
+  const [playlists, setPlaylists] = useState<MusicPlaylist[]>([]);
+  const [history, setHistory] = useState<MusicTrack[]>([]);
+  const [queue, setQueue] = useState<MusicTrack[]>([]);
+  const [current, setCurrent] = useState<MusicTrack | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [elapsed, setElapsed] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(75);
+  const [expanded, setExpanded] = useState(false);
+  const mountRef = useRef<HTMLDivElement>(null);
+  const playerRef = useRef<YTPlayer | null>(null);
+  const queueRef = useRef(queue);
+  const currentRef = useRef(current);
+  queueRef.current = queue;
+  currentRef.current = current;
+
+  useEffect(() => {
+    setFavorites(musicStorage.favorites());
+    setPlaylists(musicStorage.playlists());
+    setHistory(musicStorage.history());
+  }, []);
+  useEffect(() => musicStorage.saveFavorites(favorites), [favorites]);
+  useEffect(() => musicStorage.savePlaylists(playlists), [playlists]);
+  useEffect(() => musicStorage.saveHistory(history), [history]);
+
+  useEffect(() => {
+    if (!current || !mountRef.current) return;
+    let disposed = false;
+    let poll: number | undefined;
+    const mount = () => {
+      if (disposed || !window.YT?.Player || !mountRef.current) return;
+      playerRef.current?.destroy();
+      playerRef.current = new window.YT.Player(mountRef.current, {
+        videoId: current.videoId,
+        playerVars: { autoplay: 1, playsinline: 1, controls: 0, rel: 0, modestbranding: 1 },
+        events: {
+          onReady: (event: any) => {
+            event.target.setVolume(volume);
+            poll = window.setInterval(() => {
+              if (!disposed && playerRef.current) {
+                setElapsed(playerRef.current.getCurrentTime() || 0);
+                setDuration(playerRef.current.getDuration() || 0);
+              }
+            }, 500);
+          },
+          onStateChange: (event: any) => {
+            setPlaying(event.data === 1);
+            if (event.data === 0) {
+              const list = queueRef.current;
+              const index = list.findIndex((track) => track.videoId === currentRef.current?.videoId);
+              const next = list[index + 1];
+              if (next) playTrack(next, false);
+            }
+          },
+          onError: () => setError("YouTube no permitió reproducir este video. Prueba otra versión de la canción."),
+        },
+      });
+    };
+    if (window.YT?.Player) mount();
+    else {
+      const existing = document.querySelector<HTMLScriptElement>('script[src="https://www.youtube.com/iframe_api"]');
+      const begin = () => {
+        const previous = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => { previous?.(); mount(); };
+      };
+      if (existing) begin();
+      else {
+        const script = document.createElement("script");
+        script.src = "https://www.youtube.com/iframe_api";
+        script.async = true;
+        script.onload = begin;
+        script.onerror = () => setError("No se pudo cargar el reproductor de YouTube.");
+        document.head.appendChild(script);
+      }
+    }
+    return () => {
+      disposed = true;
+      if (poll) window.clearInterval(poll);
+      playerRef.current?.destroy();
+      playerRef.current = null;
+    };
+  }, [current?.videoId]);
+
+  useEffect(() => { playerRef.current?.setVolume(volume); }, [volume]);
+
+  const playTrack = (track: MusicTrack, addHistory = true) => {
+    setError("");
+    setCurrent(track);
+    setElapsed(0);
+    setExpanded(false);
+    if (addHistory) setHistory((items) => [track, ...items.filter((item) => item.videoId !== track.videoId)].slice(0, 50));
+  };
+  const playFromList = (track: MusicTrack, list: MusicTrack[]) => {
+    setQueue(list);
+    playTrack(track);
+  };
+  const toggleFavorite = (track: MusicTrack) => setFavorites((items) =>
+    items.some((item) => item.videoId === track.videoId)
+      ? items.filter((item) => item.videoId !== track.videoId) : [track, ...items]);
+  const next = () => {
+    if (!current) return;
+    const list = queueRef.current;
+    const index = list.findIndex((track) => track.videoId === current.videoId);
+    if (list[index + 1]) playTrack(list[index + 1]);
+  };
+  const previous = () => {
+    if (!current) return;
+    if (elapsed > 3) { playerRef.current?.seekTo(0, true); return; }
+    const index = queue.findIndex((track) => track.videoId === current.videoId);
+    if (index > 0) playTrack(queue[index - 1]);
+  };
+  const submitSearch = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!query.trim()) return;
+    setSection("search"); setLoading(true); setError(""); setResults([]);
+    try {
+      const found = await searchYouTubeMusic(query.trim());
+      setResults(found);
+      if (!found.length) setError("No encontramos canciones. También puedes buscar directamente en YouTube Music.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo completar la búsqueda.");
+    } finally { setLoading(false); }
+  };
+  const createPlaylist = () => {
+    const name = window.prompt("Nombre de la playlist");
+    if (!name?.trim()) return;
+    setPlaylists((items) => [{ id: crypto.randomUUID(), name: name.trim(), trackIds: current ? [current.videoId] : [], createdAt: Date.now() }, ...items]);
+    setSection("library");
+  };
+  const playlistTracks = useMemo(() => new Map(playlists.map((playlist) => [playlist.id,
+    playlist.trackIds.map((id) => [...favorites, ...history].find((track) => track.videoId === id)).filter(Boolean) as MusicTrack[],
+  ])), [playlists, favorites, history]);
+
+  const TrackRows = ({ items }: { items: MusicTrack[] }) => (
+    <div className="cmv-track-list">{items.map((track, index) => (
+      <div className={`cmv-track ${current?.videoId === track.videoId ? "is-current" : ""}`} key={track.videoId}>
+        <button className="cmv-track-play" onClick={() => playFromList(track, items)} aria-label={`Reproducir ${track.title}`}>
+          <img src={track.thumbnail || fallbackThumb(track.videoId)} alt="" />
+          <span>{current?.videoId === track.videoId && playing ? <AudioLines size={17}/> : <Play size={16}/>}</span>
+        </button>
+        <button className="cmv-track-meta" onClick={() => playFromList(track, items)}><b>{track.title}</b><small>{track.artist}</small></button>
+        <small className="cmv-track-duration">{track.duration || (index === 0 ? " " : "")}</small>
+        <button className={`cmv-icon-button ${favorites.some((item) => item.videoId === track.videoId) ? "is-liked" : ""}`} onClick={() => toggleFavorite(track)} aria-label="Añadir a favoritos"><Heart size={17}/></button>
+      </div>
+    ))}</div>
+  );
+
+  return <AppShell studio>
+    <div className="cmv-app">
+      <aside className="cmv-sidebar">
+        <div className="cmv-brand"><span><AudioLines size={20}/></span><div><b>Cornet Music</b><small>Tu espacio musical</small></div></div>
+        <nav>
+          <button className={section === "home" ? "active" : ""} onClick={() => setSection("home")}><Disc3/>Inicio</button>
+          <button className={section === "search" ? "active" : ""} onClick={() => document.getElementById("cmv-search")?.focus()}><Search/>Buscar</button>
+          <button className={section === "library" ? "active" : ""} onClick={() => setSection("library")}><Library/>Tu biblioteca</button>
+        </nav>
+        <div className="cmv-sidebar-note"><span/> Biblioteca local<br/><small>Solo en este dispositivo</small></div>
+      </aside>
+      <main className="cmv-main">
+        <header className="cmv-header">
+          <div><span className="cmv-eyebrow">C O R N E T&nbsp; / &nbsp;M U S I C</span><h1>{section === "home" ? "Tu música, a tu manera." : section === "search" ? "Explorar música" : "Tu biblioteca"}</h1></div>
+          <form onSubmit={submitSearch}><Search size={18}/><Input id="cmv-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Canciones, artistas, álbumes…" /><Button type="submit" disabled={loading}>{loading ? "Buscando…" : "Buscar"}</Button></form>
+        </header>
+        {error && <div className="cmv-error" role="status">{error} <a href={`https://music.youtube.com/search?q=${encodeURIComponent(query)}`} target="_blank" rel="noreferrer">Abrir YouTube Music ↗</a></div>}
+        {section === "home" && <div className="cmv-content">
+          <section className="cmv-hero"><div><span>HECHO PARA ESCUCHAR</span><h2>Todo lo que te gusta.<br/><i>En un solo lugar.</i></h2><p>Busca música, crea tu colección y sigue escuchando.</p></div><div className="cmv-hero-art"><AudioLines size={86}/><Disc3 size={48}/></div></section>
+          <section className="cmv-section"><div className="cmv-section-head"><div><span>VUELVE A ESCUCHAR</span><h2>Reproducciones recientes</h2></div><button onClick={() => setSection("library")}>Ver biblioteca ↗</button></div>{history.length ? <TrackRows items={history.slice(0, 8)}/> : <div className="cmv-empty">Tu historial aparecerá aquí cuando reproduzcas música.</div>}</section>
+          <section className="cmv-section"><div className="cmv-section-head"><div><span>GUARDADO EN ESTE DISPOSITIVO</span><h2>Tus favoritos</h2></div><button onClick={() => setSection("library")}>Ver todo ↗</button></div>{favorites.length ? <TrackRows items={favorites.slice(0, 6)}/> : <div className="cmv-empty">Guarda canciones con el corazón para encontrarlas aquí.</div>}</section>
+        </div>}
+        {section === "search" && <div className="cmv-content"><section className="cmv-section"><div className="cmv-section-head"><div><span>RESULTADOS</span><h2>{query ? `Resultados para “${query}”` : "Busca algo para escuchar"}</h2></div></div>{loading ? <div className="cmv-empty">Buscando en YouTube Music…</div> : results.length ? <TrackRows items={results}/> : !error && <div className="cmv-empty">Escribe una canción, artista o álbum en el buscador.</div>}</section></div>}
+        {section === "library" && <div className="cmv-content">
+          <section className="cmv-section"><div className="cmv-section-head"><div><span>COLECCIÓN</span><h2>Favoritos</h2></div></div>{favorites.length ? <TrackRows items={favorites}/> : <div className="cmv-empty">Todavía no tienes favoritos.</div>}</section>
+          <section className="cmv-section"><div className="cmv-section-head"><div><span>PLAYLISTS</span><h2>Tus playlists</h2></div><Button onClick={createPlaylist}><Plus size={15}/> Crear playlist</Button></div>{playlists.length ? playlists.map((playlist) => <div className="cmv-playlist" key={playlist.id}><div><ListMusic/><span><b>{playlist.name}</b><small>{playlist.trackIds.length} canciones</small></span></div><Button variant="ghost" size="icon" onClick={() => setPlaylists((items) => items.filter((item) => item.id !== playlist.id))}><Trash2 size={16}/></Button></div>) : <div className="cmv-empty">Crea playlists personales. Se guardan localmente.</div>}</section>
+          <section className="cmv-section"><div className="cmv-section-head"><div><span>ACTIVIDAD</span><h2>Historial</h2></div><button onClick={() => { setHistory([]); musicStorage.saveHistory([]); }}>Borrar historial</button></div>{history.length ? <TrackRows items={history}/> : <div className="cmv-empty">No hay reproducciones recientes.</div>}</section>
+          <div className="cmv-privacy"><span>PRIVACIDAD</span><p>Favoritos, playlists e historial permanecen en el almacenamiento local de este navegador. Cornet no los sincroniza con Supabase.</p><Button variant="outline" onClick={() => { if (confirm("¿Borrar toda tu biblioteca musical local?")) { musicStorage.clear(); setFavorites([]); setPlaylists([]); setHistory([]); } }}><Trash2 size={15}/> Borrar biblioteca local</Button></div>
+        </div>}
+      </main>
+      {current && <div className={`cmv-player ${expanded ? "expanded" : ""}`}>
+        <div className="cmv-now" onClick={() => setExpanded(!expanded)}><img src={current.thumbnail || fallbackThumb(current.videoId)} alt=""/><span><b>{current.title}</b><small>{current.artist}</small></span></div>
+        <div className="cmv-controls"><div><button onClick={previous} aria-label="Anterior"><SkipBack/></button><button className="cmv-play" onClick={() => { if (playing) playerRef.current?.pauseVideo(); else playerRef.current?.playVideo(); }} aria-label={playing ? "Pausar" : "Reproducir"}>{playing ? <Pause/> : <Play/>}</button><button onClick={next} aria-label="Siguiente"><SkipForward/></button></div><input aria-label="Progreso" type="range" min="0" max={Math.max(duration, 1)} value={Math.min(elapsed, duration || 1)} onChange={(event) => playerRef.current?.seekTo(Number(event.target.value), true)}/><small>{formatTime(elapsed)} / {formatTime(duration)}</small></div>
+        <div className="cmv-volume"><Volume2/><input aria-label="Volumen" type="range" min="0" max="100" value={volume} onChange={(event) => setVolume(Number(event.target.value))}/><button onClick={() => toggleFavorite(current)}><Heart/></button><button onClick={() => setExpanded(!expanded)}><X/></button></div>
+        <div className="cmv-iframe" ref={mountRef}/>
+      </div>}
+      {!current && <div className="cmv-player-placeholder"><Music2/><span>Selecciona una canción para empezar a escuchar</span></div>}
+    </div>
+  </AppShell>;
+}
