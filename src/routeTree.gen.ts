@@ -26,9 +26,9 @@ import { Route as DownloadsRouteImport } from './routes/downloads'
 import { Route as ExperimentsRouteImport } from './routes/experiments'
 import { Route as ExploreRouteImport } from './routes/explore'
 import { Route as HistoryRouteImport } from './routes/history'
-import { Route as MusicRouteImport } from './routes/music'
 import { Route as LiveRouteImport } from './routes/live'
 import { Route as MessagesRouteImport } from './routes/messages'
+import { Route as MusicRouteImport } from './routes/music'
 import { Route as NewRouteImport } from './routes/new'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as PartnerRouteImport } from './routes/partner'
@@ -139,11 +139,6 @@ const HistoryRoute = HistoryRouteImport.update({
   path: '/history',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MusicRoute = MusicRouteImport.update({
-  id: '/music',
-  path: '/music',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const LiveRoute = LiveRouteImport.update({
   id: '/live',
   path: '/live',
@@ -152,6 +147,11 @@ const LiveRoute = LiveRouteImport.update({
 const MessagesRoute = MessagesRouteImport.update({
   id: '/messages',
   path: '/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MusicRoute = MusicRouteImport.update({
+  id: '/music',
+  path: '/music',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NewRoute = NewRouteImport.update({
@@ -293,9 +293,9 @@ export interface FileRoutesByFullPath {
   '/experiments': typeof ExperimentsRoute
   '/explore': typeof ExploreRoute
   '/history': typeof HistoryRoute
-  '/music': typeof MusicRoute
   '/live': typeof LiveRouteWithChildren
   '/messages': typeof MessagesRoute
+  '/music': typeof MusicRoute
   '/new': typeof NewRoute
   '/notifications': typeof NotificationsRoute
   '/partner': typeof PartnerRoute
@@ -339,8 +339,8 @@ export interface FileRoutesByTo {
   '/experiments': typeof ExperimentsRoute
   '/explore': typeof ExploreRoute
   '/history': typeof HistoryRoute
-  '/music': typeof MusicRoute
   '/messages': typeof MessagesRoute
+  '/music': typeof MusicRoute
   '/new': typeof NewRoute
   '/notifications': typeof NotificationsRoute
   '/partner': typeof PartnerRoute
@@ -385,9 +385,9 @@ export interface FileRoutesById {
   '/experiments': typeof ExperimentsRoute
   '/explore': typeof ExploreRoute
   '/history': typeof HistoryRoute
-  '/music': typeof MusicRoute
   '/live': typeof LiveRouteWithChildren
   '/messages': typeof MessagesRoute
+  '/music': typeof MusicRoute
   '/new': typeof NewRoute
   '/notifications': typeof NotificationsRoute
   '/partner': typeof PartnerRoute
@@ -433,9 +433,9 @@ export interface FileRouteTypes {
     | '/experiments'
     | '/explore'
     | '/history'
-    | '/music'
     | '/live'
     | '/messages'
+    | '/music'
     | '/new'
     | '/notifications'
     | '/partner'
@@ -479,8 +479,8 @@ export interface FileRouteTypes {
     | '/experiments'
     | '/explore'
     | '/history'
-    | '/music'
     | '/messages'
+    | '/music'
     | '/new'
     | '/notifications'
     | '/partner'
@@ -524,9 +524,9 @@ export interface FileRouteTypes {
     | '/experiments'
     | '/explore'
     | '/history'
-    | '/music'
     | '/live'
     | '/messages'
+    | '/music'
     | '/new'
     | '/notifications'
     | '/partner'
@@ -571,9 +571,9 @@ export interface RootRouteChildren {
   ExperimentsRoute: typeof ExperimentsRoute
   ExploreRoute: typeof ExploreRoute
   HistoryRoute: typeof HistoryRoute
-  MusicRoute: typeof MusicRoute
   LiveRoute: typeof LiveRouteWithChildren
   MessagesRoute: typeof MessagesRoute
+  MusicRoute: typeof MusicRoute
   NewRoute: typeof NewRoute
   NotificationsRoute: typeof NotificationsRoute
   PartnerRoute: typeof PartnerRoute
@@ -722,18 +722,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LiveRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/music': {
-      id: '/music'
-      path: '/music'
-      fullPath: '/music'
-      preLoaderRoute: typeof MusicRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/messages': {
       id: '/messages'
       path: '/messages'
       fullPath: '/messages'
       preLoaderRoute: typeof MessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/music': {
+      id: '/music'
+      path: '/music'
+      fullPath: '/music'
+      preLoaderRoute: typeof MusicRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/new': {
@@ -961,9 +961,9 @@ const rootRouteChildren: RootRouteChildren = {
   ExperimentsRoute: ExperimentsRoute,
   ExploreRoute: ExploreRoute,
   HistoryRoute: HistoryRoute,
-  MusicRoute: MusicRoute,
   LiveRoute: LiveRouteWithChildren,
   MessagesRoute: MessagesRoute,
+  MusicRoute: MusicRoute,
   NewRoute: NewRoute,
   NotificationsRoute: NotificationsRoute,
   PartnerRoute: PartnerRoute,
