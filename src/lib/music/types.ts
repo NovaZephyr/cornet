@@ -13,4 +13,4 @@ export type MusicTrack = {
   audioUrl?: string;
 };
 export type MusicPlaylist = { id: string; name: string; trackIds: string[]; createdAt: number };
-export type MusicSection = "home" | "search" | "library";
+export type MusicSection = "home" | "search" | "library" | "queue";

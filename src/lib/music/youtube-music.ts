@@ -1,6 +1,6 @@
 import type { MusicTrack } from "./types";
 
-const SEARCH_ENDPOINT = "https://cornet-music-search.axd48359.workers.dev/v1/search";
+const SEARCH_ENDPOINT = import.meta.env.VITE_CORNET_MUSIC_SEARCH_URL || "https://cornet-music-search.axd48359.workers.dev/v1/search";
 
 type SearchResponse = { tracks?: MusicTrack[]; error?: string };
 

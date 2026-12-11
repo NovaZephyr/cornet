@@ -18,3 +18,43 @@
 .cmv-upload-button input{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;clip-path:inset(50%)}
 
 .cmv-now-placeholder{display:grid;width:52px;height:52px;flex:none;place-items:center;border:1px solid #653431;border-radius:9px;background:#2a1918;color:#ff9186}
+
+
+/* YouTube IFrame API: keep the official video surface visible while custom controls stay in Cornet. */
+.cmv-youtube-stage{
+  position:fixed;
+  z-index:69;
+  right:22px;
+  bottom:112px;
+  display:grid;
+  width:320px;
+  height:200px;
+  place-items:center;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.18);
+  border-radius:14px;
+  background:#080808;
+  box-shadow:0 18px 55px #000b;
+}
+.cmv-youtube-stage>div{width:100%;height:100%}
+.cmv-youtube-stage iframe{display:block;width:100%;height:100%;border:0}
+.cmv-youtube-stage>span{position:absolute;inset:auto 8px 8px;padding:5px 8px;border-radius:6px;background:#000b;color:#fff;font-size:9px;pointer-events:none}
+.cmv-youtube-status{position:fixed;right:22px;bottom:96px;z-index:71;color:#a9a0a0;font-size:8px}
+@media(max-width:850px){
+  .cmv-youtube-stage{right:10px;bottom:calc(150px + env(safe-area-inset-bottom));width:min(320px,calc(100vw - 20px));height:200px}
+  .cmv-youtube-status{right:12px;bottom:calc(137px + env(safe-area-inset-bottom))}
+}
+
+/* Queue and playlist interactions */
+.cmv-queue-hint{display:flex;align-items:center;gap:7px;margin:0;color:#a79b9d;font-size:10px}
+.cmv-track[draggable="true"]{cursor:grab}
+.cmv-track[draggable="true"]:active{cursor:grabbing}
+.cmv-add-playlist{max-width:105px;padding:6px 7px;border:1px solid #493638;border-radius:8px;background:#1b1719;color:#cfc4c5;font-size:9px}
+.cmv-playlist.is-selected{border-color:#9b4b43;background:#281918}
+.cmv-playlist-open{display:flex;min-width:0;align-items:center;gap:12px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.cmv-playlist-open>svg{flex:none;color:#ff8175}
+.cmv-playlist-open span{display:grid;gap:3px}
+.cmv-playlist-detail{display:grid;gap:13px;margin-top:16px;padding:16px;border:1px solid var(--cmv-line);border-radius:14px;background:#111113}
+.cmv-playlist-detail>.cmv-section-head{align-items:center}
+.cmv-track:focus-within,.cmv-playlist:focus-within{outline:2px solid #ff8b80;outline-offset:2px}
+@media(max-width:520px){.cmv-add-playlist{max-width:76px;font-size:8px}.cmv-track{flex-wrap:nowrap}.cmv-track .cmv-icon-button{width:28px;height:28px}}
