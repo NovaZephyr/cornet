@@ -113,6 +113,7 @@ export function CornetMusic() {
     const onMetadata = () => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
     const onEnded = () => {
       setPlaying(false);
+      if (crossfadeStartedRef.current) return;
       advanceRef.current();
     };
     audio.addEventListener("play", onPlay);
@@ -341,7 +342,6 @@ export function CornetMusic() {
           outgoing.load();
           audioRef.current = incoming;
           crossfadeAudioRef.current = null;
-          crossfadeStartedRef.current = null;
         }
       }, 40);
     }).catch(() => {
@@ -437,7 +437,7 @@ export function CornetMusic() {
   useEffect(() => {
     if (!sleepMinutes) return;
     const timer = window.setTimeout(() => {
-      if (currentRef.current?.source === "local") audioRef.current?.pause();
+      if (currentRef.current?.source === "local") { audioRef.current?.pause(); crossfadeAudioRef.current?.pause(); }
       else youtubePlayerRef.current?.pauseVideo();
       setPlaying(false);
       setSleepMinutes(0);
@@ -463,11 +463,11 @@ export function CornetMusic() {
       artwork: artworkSrc ? [{ src: artworkSrc, sizes: "512x512", type: "image/jpeg" }] : [],
     });
     const play = () => {
-      if (currentRef.current?.source === "local") void audioRef.current?.play();
+      if (currentRef.current?.source === "local") { void audioRef.current?.play(); if (crossfadeAudioRef.current) void crossfadeAudioRef.current.play(); }
       else youtubePlayerRef.current?.playVideo();
     };
     const pause = () => {
-      if (currentRef.current?.source === "local") audioRef.current?.pause();
+      if (currentRef.current?.source === "local") { audioRef.current?.pause(); crossfadeAudioRef.current?.pause(); }
       else youtubePlayerRef.current?.pauseVideo();
     };
     const handlers: Array<[MediaSessionAction, MediaSessionActionHandler | null]> = [
@@ -507,8 +507,8 @@ export function CornetMusic() {
         event.preventDefault();
         if (!currentRef.current) return;
         if (currentRef.current.source === "local") {
-          if (playing) audioRef.current?.pause();
-          else void audioRef.current?.play().catch(() => setError("No se pudo reanudar el audio."));
+          if (playing) { audioRef.current?.pause(); crossfadeAudioRef.current?.pause(); }
+          else { void audioRef.current?.play().catch(() => setError("No se pudo reanudar el audio.")); if (crossfadeAudioRef.current) void crossfadeAudioRef.current.play(); }
         } else if (playing) youtubePlayerRef.current?.pauseVideo();
         else youtubePlayerRef.current?.playVideo();
       } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
@@ -599,7 +599,7 @@ export function CornetMusic() {
       </section>}
       {current && <div className={`cmv-player ${expanded ? "expanded" : ""}`}>
         <div className="cmv-now" onClick={() => setExpanded(true)}>{current.thumbnail || current.source !== "local" ? <img src={current.thumbnail || fallbackThumb(current.videoId)} alt=""/> : <span className="cmv-now-placeholder"><Music2 size={22}/></span>}<span><b>{current.title}</b><small>{current.artist}</small></span></div>
-        <div className="cmv-controls"><div><button onClick={() => setShuffle((value) => !value)} className={shuffle ? "is-active" : ""} aria-label="Aleatorio" aria-pressed={shuffle}><Shuffle/></button><button onClick={previous} aria-label="Anterior"><SkipBack/></button><button className="cmv-play" onClick={() => { if (current.source === "local") { const audio = audioRef.current; if (!audio) return; if (playing) audio.pause(); else void audio.play().catch(() => setError("No se pudo reanudar el audio.")); } else if (playing) youtubePlayerRef.current?.pauseVideo(); else youtubePlayerRef.current?.playVideo(); }} aria-label={playing ? "Pausar" : "Reproducir"}>{playing ? <Pause/> : <Play/>}</button><button onClick={next} aria-label="Siguiente"><SkipForward/></button><button onClick={() => setRepeatMode((value) => value === "off" ? "all" : value === "all" ? "one" : "off")} className={repeatMode !== "off" ? "is-active" : ""} aria-label={repeatMode === "one" ? "Repetir canción" : repeatMode === "all" ? "Repetir cola" : "Repetición desactivada"} aria-pressed={repeatMode !== "off"}>{repeatMode === "one" ? <Repeat1/> : <Repeat/>}</button></div><input aria-label="Progreso" type="range" min="0" max={Math.max(duration, 1)} value={Math.min(elapsed, duration || 1)} onChange={(event) => { const time = Number(event.target.value); if (current.source === "local" && audioRef.current) audioRef.current.currentTime = time; else youtubePlayerRef.current?.seekTo(time, true); }}/><small>{formatTime(elapsed)} / {formatTime(duration)}</small></div>
+        <div className="cmv-controls"><div><button onClick={() => setShuffle((value) => !value)} className={shuffle ? "is-active" : ""} aria-label="Aleatorio" aria-pressed={shuffle}><Shuffle/></button><button onClick={previous} aria-label="Anterior"><SkipBack/></button><button className="cmv-play" onClick={() => { if (current.source === "local") { const audio = audioRef.current; if (!audio) return; if (playing) { audio.pause(); crossfadeAudioRef.current?.pause(); } else { void audio.play().catch(() => setError("No se pudo reanudar el audio.")); if (crossfadeAudioRef.current) void crossfadeAudioRef.current.play(); } } else if (playing) youtubePlayerRef.current?.pauseVideo(); else youtubePlayerRef.current?.playVideo(); }} aria-label={playing ? "Pausar" : "Reproducir"}>{playing ? <Pause/> : <Play/>}</button><button onClick={next} aria-label="Siguiente"><SkipForward/></button><button onClick={() => setRepeatMode((value) => value === "off" ? "all" : value === "all" ? "one" : "off")} className={repeatMode !== "off" ? "is-active" : ""} aria-label={repeatMode === "one" ? "Repetir canción" : repeatMode === "all" ? "Repetir cola" : "Repetición desactivada"} aria-pressed={repeatMode !== "off"}>{repeatMode === "one" ? <Repeat1/> : <Repeat/>}</button></div><input aria-label="Progreso" type="range" min="0" max={Math.max(duration, 1)} value={Math.min(elapsed, duration || 1)} onChange={(event) => { const time = Number(event.target.value); if (current.source === "local" && audioRef.current) audioRef.current.currentTime = time; else youtubePlayerRef.current?.seekTo(time, true); }}/><small>{formatTime(elapsed)} / {formatTime(duration)}</small></div>
         <div className="cmv-volume"><Volume2/><input aria-label="Volumen" type="range" min="0" max="100" value={volume} onChange={(event) => setVolume(Number(event.target.value))}/><select aria-label="Temporizador de apagado" title="Temporizador de apagado" value={sleepMinutes} onChange={(event) => setSleepMinutes(Number(event.target.value))}><option value={0}>Sin temporizador</option><option value={15}>15 min</option><option value={30}>30 min</option><option value={45}>45 min</option><option value={60}>60 min</option><option value={90}>90 min</option></select><select aria-label="Crossfade de audio local" title="Crossfade (solo archivos locales)" value={crossfadeSeconds} onChange={(event) => setCrossfadeSeconds(Number(event.target.value))}><option value={0}>Sin crossfade</option><option value={2}>2 s</option><option value={4}>4 s</option><option value={6}>6 s</option><option value={8}>8 s</option></select><button onClick={() => toggleFavorite(current)}><Heart/></button><button onClick={() => setExpanded(true)} aria-label="Abrir pantalla Ahora suena"><Maximize2/></button></div>
       </div>}
       {current && current.source !== "local" && <div className="cmv-youtube-status">Reproducción mediante YouTube · {youtubeReady ? "Conectado" : "Conectando…"}</div>}
