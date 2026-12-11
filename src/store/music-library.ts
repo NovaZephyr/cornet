@@ -21,6 +21,7 @@ type MusicLibraryState = {
   deletePlaylist: (playlistId: string) => void;
   addToPlaylist: (playlistId: string, track: MusicTrack) => void;
   removeFromPlaylist: (playlistId: string, videoId: string) => void;
+  removeTrackReferences: (videoId: string) => void;
   clearHistory: () => void;
   clearLibrary: () => void;
 };
@@ -90,6 +91,17 @@ export const useMusicLibraryStore = create<MusicLibraryState>()(
           ? { ...playlist, trackIds: playlist.trackIds.filter((id) => id !== videoId) }
           : playlist),
       })),
+      removeTrackReferences: (videoId) => set((state) => {
+        const catalog = { ...state.catalog };
+        delete catalog[videoId];
+        return {
+          favorites: state.favorites.filter((track) => track.videoId !== videoId),
+          history: state.history.filter((track) => track.videoId !== videoId),
+          queue: state.queue.filter((track) => track.videoId !== videoId),
+          playlists: state.playlists.map((playlist) => ({ ...playlist, trackIds: playlist.trackIds.filter((id) => id !== videoId) })),
+          catalog,
+        };
+      }),
       clearHistory: () => set({ history: [] }),
       clearLibrary: () => set({ favorites: [], playlists: [], history: [], queue: [], catalog: {} }),
     }),
