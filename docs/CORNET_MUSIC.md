@@ -4,8 +4,8 @@ Cornet Music is a browser-first music experience inspired by Beatbump's separati
 
 ## Current architecture
 
-- `src/components/CornetMusic.tsx`: Cornet Studio music page, independent HTML audio player, queue controls and local library UI.
-- `src/lib/music/youtube-music.ts`: typed client for the Cornet Music Search Worker.
+- `src/components/CornetMusic.tsx`: Cornet Music interface, fixed controls, search results, local library and YouTube playback integration.\n- `src/lib/music/youtube-iframe.ts`: singleton loader and typed wrapper for the official YouTube IFrame Player API.
+- `src/lib/music/youtube-music.ts`: typed client for the Cornet Music Search Worker; its URL can be overridden with `VITE_CORNET_MUSIC_SEARCH_URL`.
 - `src/lib/music/storage.ts`: localStorage metadata plus IndexedDB blob storage for imported audio files.
 - `src/lib/music/types.ts`: normalized music entities.
 - `src/components/cornet-music-v2.css`: responsive Cornet Studio presentation.
@@ -34,7 +34,7 @@ Imported local files play through the browser's native `HTMLAudioElement`, indep
 
 1. Open the Worker `/health` URL and confirm it returns JSON with `ok: true`.
 2. Send a POST request to `/v1/search` with a query and confirm that the response contains a `tracks` array.
-3. Test `/music` in both the Lovable preview and production domain.
+3. Test `/music` in both the Lovable preview and production domain.\n4. Search for a video that permits embedding, select it, and verify that the visible YouTube surface loads and the custom play/pause, seek and volume controls respond.
 4. Import a small audio file, reload `/music`, and confirm the file remains listed and playable.
 5. Remove one imported file and confirm it disappears after reloading.
 6. Clear the local music library and confirm both localStorage metadata and IndexedDB audio blobs are removed.
