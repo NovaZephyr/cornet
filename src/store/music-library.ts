@@ -33,7 +33,7 @@ const remember = (catalog: Record<string, MusicTrack>, track: MusicTrack) => ({
 
 export const useMusicLibraryStore = create<MusicLibraryState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       favorites: musicStorage.favorites(),
       playlists: musicStorage.playlists(),
       history: musicStorage.history(),
@@ -59,6 +59,19 @@ export const useMusicLibraryStore = create<MusicLibraryState>()(
         queue: tracks,
         catalog: tracks.reduce(remember, state.catalog),
       })),
+      rememberTracks: (tracks) => set((state) => ({
+        catalog: tracks.reduce(remember, state.catalog),
+      })),
+      restoreLocalTracks: (tracks) => set((state) => {
+        const restored = new Map(tracks.map((track) => [track.videoId, track]));
+        const restore = (items: MusicTrack[]) => items.map((track) => restored.get(track.videoId) ?? track);
+        return {
+          favorites: restore(state.favorites),
+          history: restore(state.history),
+          queue: restore(state.queue),
+          catalog: { ...state.catalog, ...Object.fromEntries(tracks.map((track) => [track.videoId, track])) },
+        };
+      }),
       toggleFavorite: (track) => set((state) => ({
         favorites: state.favorites.some((item) => item.videoId === track.videoId)
           ? state.favorites.filter((item) => item.videoId !== track.videoId)
