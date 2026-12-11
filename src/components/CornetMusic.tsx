@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
   AudioLines, Disc3, Heart, Library, ListMusic, Music2, Pause, Play,
-  Plus, Search, SkipBack, SkipForward, Trash2, Volume2, Upload, ListPlus, X, GripVertical, Maximize2,
+  Plus, Search, SkipBack, SkipForward, Trash2, Volume2, Upload, ListPlus, X, GripVertical, Maximize2, Shuffle, Repeat, Repeat1,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -58,6 +58,10 @@ export function CornetMusic() {
   const [lyricsLoading, setLyricsLoading] = useState(false);
   const [lyricsError, setLyricsError] = useState("");
   const [accentColor, setAccentColor] = useState("rgb(240, 68, 56)");
+  const [shuffle, setShuffle] = useState(false);
+  const [repeatMode, setRepeatMode] = useState<"off" | "all" | "one">("off");
+  const [sleepMinutes, setSleepMinutes] = useState(0);
+  const [crossfadeSeconds, setCrossfadeSeconds] = useState(0);
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const youtubeMountRef = useRef<HTMLDivElement | null>(null);
@@ -73,6 +77,11 @@ export function CornetMusic() {
   const queueRef = useRef(queue);
   const currentRef = useRef(current);
   const playTrackRef = useRef<(track: MusicTrack, addHistory?: boolean) => void>(() => undefined);
+  const advanceRef = useRef<() => void>(() => undefined);
+  const crossfadeRef = useRef<() => void>(() => undefined);
+  const crossfadeTimerRef = useRef<number | null>(null);
+  const crossfadeAudioRef = useRef<HTMLAudioElement | null>(null);
+  const crossfadeStartedRef = useRef<string | null>(null);
   queueRef.current = queue;
   currentRef.current = current;
 
@@ -100,14 +109,11 @@ export function CornetMusic() {
     audioRef.current = audio;
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
-    const onTime = () => setElapsed(audio.currentTime || 0);
+    const onTime = () => { setElapsed(audio.currentTime || 0); crossfadeRef.current(); };
     const onMetadata = () => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
     const onEnded = () => {
       setPlaying(false);
-      const list = queueRef.current;
-      const index = list.findIndex((track) => track.videoId === currentRef.current?.videoId);
-      const nextTrack = list[index + 1];
-      if (nextTrack) playTrackRef.current(nextTrack, false);
+      advanceRef.current();
     };
     audio.addEventListener("play", onPlay);
     audio.addEventListener("pause", onPause);
@@ -115,7 +121,9 @@ export function CornetMusic() {
     audio.addEventListener("loadedmetadata", onMetadata);
     audio.addEventListener("ended", onEnded);
     return () => {
-      audio.pause(); audio.removeAttribute("src"); audio.load();
+      audio.pause(); audioRef.current?.pause(); crossfadeAudioRef.current?.pause();
+      if (crossfadeTimerRef.current !== null) window.clearInterval(crossfadeTimerRef.current);
+      audio.removeAttribute("src"); audio.load();
       audio.removeEventListener("play", onPlay); audio.removeEventListener("pause", onPause);
       audio.removeEventListener("timeupdate", onTime); audio.removeEventListener("loadedmetadata", onMetadata);
       audio.removeEventListener("ended", onEnded);
@@ -206,11 +214,7 @@ export function CornetMusic() {
               setDuration(target.getDuration() || 0);
               addHistory(activeTrack);
             }
-            if (data === 0) {
-              const list = queueRef.current;
-              const index = list.findIndex((track) => track.videoId === activeTrack?.videoId);
-              if (list[index + 1]) playTrackRef.current(list[index + 1], false);
-            }
+            if (data === 0) advanceRef.current();
           },
           onError: () => setError("YouTube no pudo reproducir este vídeo. Puede estar restringido o no disponible."),
         },
@@ -249,6 +253,9 @@ export function CornetMusic() {
 
   const playTrack = (track: MusicTrack, recordHistory = true) => {
     setError("");
+    if (crossfadeTimerRef.current !== null) window.clearInterval(crossfadeTimerRef.current);
+    if (crossfadeAudioRef.current) { crossfadeAudioRef.current.pause(); crossfadeAudioRef.current = null; }
+    crossfadeStartedRef.current = null;
     setCurrent(track); setElapsed(0); setDuration(0); setExpanded(false);
     const audio = audioRef.current;
     if (track.source === "local" && track.audioUrl) {
