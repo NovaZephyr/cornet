@@ -1,0 +1,158 @@
+/* Cornet — Liquid Glass page system. Scoped exclusively to the Liquid Glass theme. */
+html[data-theme="liquid-glass"] {
+  --lg-ink: #14243a;
+  --lg-muted: #667b94;
+  --lg-blue: #087df0;
+  --lg-glass-line: rgb(255 255 255 / 76%);
+  --lg-glass-fill: rgb(255 255 255 / 62%);
+  --lg-glass-shadow: 0 12px 34px rgb(39 75 118 / 9%), inset 0 1px 0 rgb(255 255 255 / 82%);
+  --lg-radius: 20px;
+  color-scheme: light;
+}
+html[data-theme="liquid-glass"] body {
+  color: var(--lg-ink);
+  background:
+    radial-gradient(ellipse at 12% 0%, rgb(255 255 255 / 90%), transparent 38%),
+    radial-gradient(ellipse at 92% 18%, rgb(174 213 255 / 24%), transparent 34%),
+    linear-gradient(145deg, #eaf3ff 0%, #f5f8fc 48%, #e6effa 100%);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", sans-serif;
+}
+html[data-theme="liquid-glass"] .cn-shell,
+html[data-theme="liquid-glass"] .cn-shell-main { background: transparent; color: var(--lg-ink); }
+html[data-theme="liquid-glass"] .cn-shell-header {
+  min-height: 68px; padding: 0 22px;
+  border: 0; background: rgb(239 246 255 / 66%);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 78%);
+  -webkit-backdrop-filter: blur(28px) saturate(155%); backdrop-filter: blur(28px) saturate(155%);
+}
+html[data-theme="liquid-glass"] .cn-shell-header-main {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(240px,min(42vw,620px)) minmax(0,1fr);
+  align-items: center; gap: 18px; min-height: 68px;
+}
+html[data-theme="liquid-glass"] .cn-shell-header-left { gap: 13px; }
+html[data-theme="liquid-glass"] .cn-shell-logo { color: #17314f; }
+html[data-theme="liquid-glass"] .cn-shell-logo small { color: #70849c; }
+html[data-theme="liquid-glass"] .cn-shell-search {
+  min-height: 44px; padding: 3px 4px 3px 14px; border: 1px solid var(--lg-glass-line);
+  border-radius: 999px; background: rgb(255 255 255 / 58%);
+  box-shadow: inset 0 1px 0 #fff, 0 7px 22px rgb(43 78 120 / 8%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%); backdrop-filter: blur(22px) saturate(155%);
+}
+html[data-theme="liquid-glass"] .cn-shell-search > svg { left: 16px; color: #607c9d; }
+html[data-theme="liquid-glass"] .cn-shell-search input {
+  min-width: 0; height: 36px; padding-left: 31px; border: 0; outline: 0; background: transparent;
+  color: #19324f; box-shadow: none; font-size: 14px;
+}
+html[data-theme="liquid-glass"] .cn-shell-search input::placeholder { color: #7d91a8; }
+html[data-theme="liquid-glass"] .cn-shell-search button {
+  position: static; width: 36px; height: 36px; border: 1px solid rgb(255 255 255 / 88%);
+  border-radius: 50%; background: linear-gradient(145deg,#fff,#dcecff); color: #176fc2;
+  box-shadow: 0 3px 10px rgb(30 83 143 / 12%);
+}
+html[data-theme="liquid-glass"] .cn-shell-sidebar {
+  top: 68px; height: calc(100vh - 68px); padding: 18px 12px;
+  border: 0; background: rgb(232 241 252 / 50%);
+  -webkit-backdrop-filter: blur(24px) saturate(145%); backdrop-filter: blur(24px) saturate(145%);
+}
+html[data-theme="liquid-glass"] .cn-shell-sidebar nav { gap: 7px; }
+html[data-theme="liquid-glass"] .cn-shell-sidebar nav a {
+  min-height: 44px; padding: 0 14px; border: 1px solid transparent; border-radius: 14px;
+  color: #536b86; font-size: 13px; transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+html[data-theme="liquid-glass"] .cn-shell-sidebar nav a:hover { background: rgb(255 255 255 / 50%); color: #183b63; }
+html[data-theme="liquid-glass"] .cn-shell-sidebar nav a[data-active="true"] {
+  border-color: rgb(255 255 255 / 85%); background: rgb(255 255 255 / 76%);
+  color: #086fd3; box-shadow: 0 5px 16px rgb(38 84 137 / 9%), inset 0 1px 0 #fff;
+}
+html[data-theme="liquid-glass"] .cn-shell-account { border-color: rgb(83 120 160 / 16%); }
+html[data-theme="liquid-glass"] .cn-shell-account strong { color: #19324f; }
+html[data-theme="liquid-glass"] .cn-shell-account span { color: #7389a2; }
+html[data-theme="liquid-glass"] .cn-shell-footer {
+  border-color: rgb(83 120 160 / 14%); color: #71869e;
+}
+html[data-theme="liquid-glass"] .cn-shell-mobile-nav {
+  height: 72px; padding-bottom: env(safe-area-inset-bottom);
+  border: 1px solid rgb(255 255 255 / 76%); border-bottom: 0; border-radius: 22px 22px 0 0;
+  background: rgb(239 246 255 / 78%); box-shadow: 0 -8px 28px rgb(37 70 110 / 10%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%); backdrop-filter: blur(28px) saturate(160%);
+}
+html[data-theme="liquid-glass"] .cn-shell-mobile-nav a { color: #6b8098; font-size: 10px; }
+html[data-theme="liquid-glass"] .cn-shell-mobile-nav a[data-active="true"] { color: #0878e4; }
+html[data-theme="liquid-glass"] .cn-shell-main { padding-bottom: 8px; }
+html[data-theme="liquid-glass"] .cn-shell-main > main:not(.cn-watch-page) {
+  color: var(--lg-ink);
+}
+html[data-theme="liquid-glass"] main h1,
+html[data-theme="liquid-glass"] main h2,
+html[data-theme="liquid-glass"] main h3 { color: #19324f; letter-spacing: -.025em; }
+html[data-theme="liquid-glass"] main p { color: inherit; }
+html[data-theme="liquid-glass"] main .text-muted-foreground { color: var(--lg-muted) !important; }
+html[data-theme="liquid-glass"] main .bg-card,
+html[data-theme="liquid-glass"] main [data-slot="card"] {
+  border-color: var(--lg-glass-line); background: rgb(255 255 255 / 60%);
+  color: #243c58; box-shadow: var(--lg-glass-shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(145%); backdrop-filter: blur(18px) saturate(145%);
+}
+html[data-theme="liquid-glass"] main .border-border { border-color: rgb(255 255 255 / 82%); }
+html[data-theme="liquid-glass"] main input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="liquid-glass"] main textarea,
+html[data-theme="liquid-glass"] main select {
+  border-color: rgb(255 255 255 / 88%); border-radius: 13px;
+  background: rgb(255 255 255 / 70%); color: #19324f;
+  box-shadow: inset 0 1px 0 #fff, 0 4px 14px rgb(43 78 120 / 6%);
+}
+html[data-theme="liquid-glass"] main input::placeholder,
+html[data-theme="liquid-glass"] main textarea::placeholder { color: #8497ac; }
+html[data-theme="liquid-glass"] main button:not([data-slot="checkbox"]):not([data-slot="radio-group-item"]) {
+  transition: box-shadow .18s ease, transform .18s ease, background .18s ease;
+}
+html[data-theme="liquid-glass"] main button:not(:disabled):active { transform: scale(.98); }
+html[data-theme="liquid-glass"] main button[data-variant="outline"],
+html[data-theme="liquid-glass"] main button[data-variant="secondary"],
+html[data-theme="liquid-glass"] main [role="tab"] {
+  border-color: rgb(255 255 255 / 84%); border-radius: 999px;
+  background: rgb(255 255 255 / 66%); color: #31516f;
+  box-shadow: inset 0 1px 0 #fff, 0 4px 12px rgb(43 78 120 / 7%);
+}
+html[data-theme="liquid-glass"] main button[data-variant="default"] {
+  border-color: rgb(255 255 255 / 62%); border-radius: 999px;
+  background: linear-gradient(145deg,#2394ff,#0872db); color: white;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 38%), 0 7px 18px rgb(16 112 207 / 22%);
+}
+html[data-theme="liquid-glass"] main button[data-variant="ghost"] { border-radius: 999px; color: #31516f; }
+html[data-theme="liquid-glass"] main button[data-variant="ghost"]:hover { background: rgb(255 255 255 / 58%); }
+html[data-theme="liquid-glass"] main a { text-underline-offset: 3px; }
+html[data-theme="liquid-glass"] main [role="dialog"],
+html[data-theme="liquid-glass"] [data-radix-popper-content-wrapper] > *,
+html[data-theme="liquid-glass"] [data-slot="popover-content"],
+html[data-theme="liquid-glass"] [data-slot="dropdown-menu-content"] {
+  border-color: rgb(255 255 255 / 82%); border-radius: 18px;
+  background: rgb(244 249 255 / 88%); color: #19324f;
+  box-shadow: 0 18px 48px rgb(31 62 102 / 18%), inset 0 1px 0 #fff;
+  -webkit-backdrop-filter: blur(26px) saturate(160%); backdrop-filter: blur(26px) saturate(160%);
+}
+html[data-theme="liquid-glass"] main table { color: #29435f; }
+html[data-theme="liquid-glass"] main thead { background: rgb(222 236 252 / 60%); color: #496582; }
+html[data-theme="liquid-glass"] main hr { border-color: rgb(86 119 154 / 16%); }
+html[data-theme="liquid-glass"] .cn-watch-page { color: #142033; }
+@media (max-width: 900px) {
+  html[data-theme="liquid-glass"] .cn-shell-header { min-height: 60px; padding-inline: 10px; }
+  html[data-theme="liquid-glass"] .cn-shell-header-main {
+    min-height: 60px; grid-template-columns: auto minmax(0,1fr) auto; gap: 8px;
+  }
+  html[data-theme="liquid-glass"] .cn-shell-sidebar {
+    top: 60px; height: calc(100dvh - 60px); border-radius: 0 22px 22px 0;
+    box-shadow: 14px 0 40px rgb(28 61 100 / 18%);
+  }
+  html[data-theme="liquid-glass"] .cn-shell-main { padding-bottom: 78px; }
+  html[data-theme="liquid-glass"] .cn-shell-mobile-nav { height: calc(68px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 640px) {
+  html[data-theme="liquid-glass"] main .mx-auto.max-w-7xl { padding-inline: 12px; }
+  html[data-theme="liquid-glass"] main .rounded-2xl { border-radius: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="liquid-glass"] *,
+  html[data-theme="liquid-glass"] *::before,
+  html[data-theme="liquid-glass"] *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
