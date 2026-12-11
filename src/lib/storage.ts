@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toPlayableCloudinaryVideoUrl } from "@/lib/cloudinary";
 import { createB2DownloadUrl, uploadToB2 } from "@/lib/b2";
+import { getPublicVideoPlaybackUrl } from "@/lib/video-playback.functions";
 
 const cache = new Map<string, { url: string; expires: number }>();
 const inflight = new Map<string, Promise<string | null>>();
+const b2Inflight = new Map<string, Promise<string | null>>();
 
 const TTL = 60 * 60;
 const IMMUTABLE_CACHE_CONTROL = "31536000";
@@ -13,21 +15,37 @@ const STORAGE_PROVIDER = String(import.meta.env.VITE_STORAGE_PROVIDER ?? "supaba
 async function getB2Url(fullPath: string, key: string): Promise<string | null> {
   const hit = cache.get(fullPath);
   if (hit && hit.expires > Date.now()) return hit.url;
-  const existing = inflight.get(fullPath);
+  const existing = b2Inflight.get(fullPath);
   if (existing) return existing;
 
   const promise = createB2DownloadUrl(key, undefined, TTL)
     .then(({ url }) => {
       cache.set(fullPath, { url, expires: Date.now() + (TTL - 60) * 1000 });
-      inflight.delete(fullPath);
       return url;
     })
     .catch(() => {
-      inflight.delete(fullPath);
       return null;
-    });
-  inflight.set(fullPath, promise);
+    })
+    .finally(() => b2Inflight.delete(fullPath));
+  b2Inflight.set(fullPath, promise);
   return promise;
+}
+
+async function getLegacyB2Url(fullPath: string): Promise<string | null> {
+  try {
+    const { data: metadata } = await (supabase as any)
+      .from("videos")
+      .select("video_storage_provider,video_storage_key,video_path")
+      .eq("video_path", fullPath)
+      .maybeSingle();
+
+    if (metadata?.video_storage_provider === "backblaze" && metadata.video_storage_key) {
+      return await getB2Url(fullPath, String(metadata.video_storage_key));
+    }
+  } catch {
+    // Keep unavailable metadata from blocking the ordinary storage fallback.
+  }
+  return null;
 }
 
 /**
@@ -62,63 +80,32 @@ export async function getSignedUrl(fullPath?: string | null): Promise<string | n
   const existing = inflight.get(fullPath);
   if (existing) return existing;
 
-  const promise = supabase.storage
-    .from(bucket)
-    .createSignedUrl(key, TTL)
-    .then(async ({ data, error }) => {
+  const promise = (async () => {
+    if (bucket === "videos") {
+      try {
+        const { url } = await getPublicVideoPlaybackUrl({ data: { videoPath: fullPath } });
+        if (url) return url;
+      } catch {
+        // Owners can still sign their own private files through Storage RLS.
+      }
+    }
+
+    try {
+      const { data, error } = await supabase.storage.from(bucket).createSignedUrl(key, TTL);
       const url = data?.signedUrl ?? null;
-      if (url) {
-        cache.set(fullPath, { url, expires: Date.now() + (TTL - 60) * 1000 });
-        inflight.delete(fullPath);
-        return url;
-      }
-
-      // Compatibility path: a legacy videos/... row may already have been
-      // migrated to B2 while its old path is still present in the client.
-      if (bucket === "videos") {
-        try {
-          const { data: metadata } = await (supabase as any)
-            .from("videos")
-            .select("video_storage_provider,video_storage_key,video_path")
-            .eq("video_path", fullPath)
-            .maybeSingle();
-
-          if (metadata?.video_storage_provider === "backblaze" && metadata.video_storage_key) {
-            const b2Url = await getB2Url(fullPath, String(metadata.video_storage_key));
-            inflight.delete(fullPath);
-            return b2Url;
-          }
-        } catch {
-          // Keep the original Supabase failure semantics for unrelated callers.
-        }
-      }
-
+      if (url) return url;
       void error;
-      inflight.delete(fullPath);
-      return null;
+    } catch {
+      // Fall through to the legacy-provider lookup when available.
+    }
+
+    return bucket === "videos" ? getLegacyB2Url(fullPath) : null;
+  })()
+    .then((url) => {
+      if (url) cache.set(fullPath, { url, expires: Date.now() + (TTL - 60) * 1000 });
+      return url;
     })
-    .catch(async () => {
-      // Some Supabase versions return the failure through the rejected promise
-      // (including HTTP 400). Retry the same metadata compatibility lookup.
-      if (bucket === "videos") {
-        try {
-          const { data: metadata } = await (supabase as any)
-            .from("videos")
-            .select("video_storage_provider,video_storage_key,video_path")
-            .eq("video_path", fullPath)
-            .maybeSingle();
-          if (metadata?.video_storage_provider === "backblaze" && metadata.video_storage_key) {
-            return await getB2Url(fullPath, String(metadata.video_storage_key));
-          }
-        } catch {
-          // Fall through to null for a genuinely unavailable legacy object.
-        }
-      }
-      return null;
-    })
-    .finally(() => {
-      inflight.delete(fullPath);
-    });
+    .finally(() => inflight.delete(fullPath));
 
   inflight.set(fullPath, promise);
   return promise;

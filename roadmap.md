@@ -1,6 +1,6 @@
 - [ ] Extract the Figma reference details and finish Cosmephant 2.0 styling for all referenced pages and responsive layouts.
 - [ ] Add a dedicated Support page with support@cornet.anonaddy.com and accessible navigation.
 - [ ] Verify changed pages and build/typecheck, then review this roadmap before completion.
-- [ ] Restore the missing Liquid Glass canvas runtime and clear the current preview errors.
-- [ ] Restrict direct video-file reads and preserve public playback through validated temporary links.
+- [x] Restore the missing Liquid Glass canvas runtime and clear the current preview errors.
+- [x] Restrict direct video-file reads and preserve public playback through validated temporary links.
 - [ ] Test path validation, verify the live storage rule, rescan the selected finding, and commit this request.
