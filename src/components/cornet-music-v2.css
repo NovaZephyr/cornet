@@ -118,3 +118,95 @@
   .cmv-controls>div{gap:2px}
   .cmv-controls button{width:27px;height:27px}
 }
+
+
+/* Cornet Music UX polish: stable layouts, touch targets and reduced-motion support. */
+.cmv-app{min-width:0;overflow-x:clip}
+.cmv-main,.cmv-content,.cmv-section,.cmv-track-list{min-width:0}
+.cmv-sidebar nav button,.cmv-icon-button,.cmv-controls button,.cmv-volume button,.cmv-now-playing-close{min-width:40px;min-height:40px}
+.cmv-track-meta{overflow:hidden}
+.cmv-track-meta b,.cmv-track-meta small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmv-track,.cmv-playlist,.cmv-empty,.cmv-error{transition:background-color .18s ease,border-color .18s ease,transform .18s ease}
+.cmv-track:hover{background:rgba(255,255,255,.035)}
+.cmv-icon-button:hover,.cmv-controls button:hover,.cmv-volume button:hover{background:rgba(255,255,255,.08);color:#fff}
+.cmv-app :is(button,input,select,a,[tabindex]):focus-visible{outline:2px solid var(--cmv-accent,#f04438);outline-offset:3px}
+.cmv-error{display:flex;align-items:center;flex-wrap:wrap;gap:10px;line-height:1.55}
+.cmv-error button{min-height:36px;padding:0 12px;border:1px solid #9d5149;border-radius:9px;background:#3a211f;color:#fff;font:inherit;font-size:11px;cursor:pointer}
+.cmv-error button:disabled{opacity:.55;cursor:wait}
+.cmv-empty{line-height:1.7}
+.cmv-skeleton-list{display:grid;gap:1px;overflow:hidden;border:1px solid var(--cmv-line);border-radius:14px;background:var(--cmv-panel)}
+.cmv-skeleton-track{display:grid;grid-template-columns:46px minmax(0,1fr) 34px;align-items:center;gap:13px;min-height:68px;padding:8px 13px;border-bottom:1px solid #ffffff0c}
+.cmv-skeleton-track:last-child{border-bottom:0}
+.cmv-skeleton-track span,.cmv-skeleton-track i,.cmv-skeleton-track b,.cmv-skeleton-track em{display:block;border-radius:8px;background:linear-gradient(100deg,#252326 20%,#353034 38%,#252326 58%);background-size:220% 100%;animation:cmv-shimmer 1.35s linear infinite}
+.cmv-skeleton-track span{width:46px;height:46px}
+.cmv-skeleton-track i{grid-column:2;grid-row:1;width:min(72%,260px);height:10px}
+.cmv-skeleton-track b{grid-column:2;grid-row:1;align-self:end;width:min(42%,160px);height:7px;opacity:.65}
+.cmv-skeleton-track em{grid-column:3;grid-row:1;width:24px;height:24px;opacity:.6}
+@keyframes cmv-shimmer{to{background-position:-220% 0}}
+.cmv-now-playing,.cmv-youtube-stage,.cmv-player{transition:opacity .2s ease,transform .24s ease}
+.cmv-now-playing{overscroll-behavior:contain}
+.cmv-now-playing-art h1,.cmv-now-playing-art p{overflow-wrap:anywhere}
+.cmv-lyrics-lines{overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#62575a transparent}
+.cmv-youtube-stage{max-width:calc(100vw - 24px)}
+.cmv-youtube-stage.is-now-playing{max-width:calc(100vw - 24px)}
+@media(max-width:850px){
+  .cmv-app{padding-bottom:calc(158px + env(safe-area-inset-bottom))}
+  .cmv-sidebar{top:0;z-index:5}
+  .cmv-sidebar nav{gap:5px;padding-bottom:2px;scrollbar-width:none}
+  .cmv-sidebar nav::-webkit-scrollbar{display:none}
+  .cmv-sidebar nav button{flex:0 0 auto;min-height:42px;padding:9px 12px}
+  .cmv-main{padding-top:24px}
+  .cmv-player,.cmv-player-placeholder{bottom:calc(68px + env(safe-area-inset-bottom));}
+  .cmv-youtube-stage{bottom:calc(148px + env(safe-area-inset-bottom))}
+  .cmv-youtube-status{bottom:calc(134px + env(safe-area-inset-bottom))}
+  .cmv-youtube-stage.is-now-playing{bottom:calc(12px + env(safe-area-inset-bottom))}
+  .cmv-now-playing{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+  .cmv-track{gap:8px}
+  .cmv-track-meta{flex:1 1 0}
+  .cmv-track .cmv-icon-button{flex:0 0 36px}
+}
+@media(max-width:520px){
+  .cmv-app{padding-bottom:calc(148px + env(safe-area-inset-bottom))}
+  .cmv-main{padding:20px 12px 28px}
+  .cmv-header{gap:16px;padding-bottom:18px}
+  .cmv-header h1{font-size:clamp(23px,7vw,31px)}
+  .cmv-header form{gap:5px;padding-left:9px}
+  .cmv-header form button{padding-inline:10px}
+  .cmv-content{gap:26px;padding-top:20px}
+  .cmv-hero{gap:10px;padding:20px 16px}
+  .cmv-hero>div:first-child{min-width:0}
+  .cmv-hero h2{font-size:clamp(25px,7vw,34px)}
+  .cmv-hero-art{width:76px;height:76px}
+  .cmv-hero-art>svg:first-child{width:42px}
+  .cmv-hero-art>svg:last-child{width:24px}
+  .cmv-section-head{align-items:flex-start}
+  .cmv-section-head h2{font-size:16px}
+  .cmv-track{gap:7px;padding:7px 8px}
+  .cmv-track-play{width:38px;height:38px}
+  .cmv-track-meta b{font-size:10px}
+  .cmv-track-meta small{font-size:9px}
+  .cmv-track .cmv-icon-button{width:32px;min-width:32px;height:36px}
+  .cmv-add-playlist{display:none}
+  .cmv-player,.cmv-player-placeholder{right:7px;left:7px;bottom:calc(66px + env(safe-area-inset-bottom));grid-template-columns:minmax(0,1fr) auto;gap:6px;min-height:64px;padding:7px 9px;border-radius:13px}
+  .cmv-now{gap:8px}
+  .cmv-now img,.cmv-now-placeholder{width:40px;height:40px}
+  .cmv-now b{max-width:42vw;font-size:9px}
+  .cmv-now small{font-size:8px}
+  .cmv-controls>div{gap:1px}
+  .cmv-controls button{width:30px;min-width:30px;height:34px}
+  .cmv-controls .cmv-play{width:34px;min-width:34px;height:34px}
+  .cmv-youtube-stage{right:8px;bottom:calc(140px + env(safe-area-inset-bottom));width:min(220px,calc(100vw - 16px));height:124px}
+  .cmv-youtube-status{right:10px;bottom:calc(126px + env(safe-area-inset-bottom))}
+  .cmv-now-playing{gap:20px;padding:70px 14px calc(156px + env(safe-area-inset-bottom))}
+  .cmv-now-playing-art>img,.cmv-now-playing-art>span{width:min(58vw,230px)}
+  .cmv-now-playing-lyrics{min-height:230px;max-height:34vh}
+  .cmv-now-playing-lyrics>header{padding-bottom:12px}
+  .cmv-lyrics-lines{padding:18px 5px}
+  .cmv-lyrics-lines p{font-size:16px}
+  .cmv-youtube-stage.is-now-playing{right:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:120px;height:68px}
+  .cmv-error{align-items:flex-start;font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  .cmv-track,.cmv-playlist,.cmv-empty,.cmv-error,.cmv-now-playing,.cmv-youtube-stage,.cmv-player{transition:none}
+  .cmv-skeleton-track span,.cmv-skeleton-track i,.cmv-skeleton-track b,.cmv-skeleton-track em{animation:none;background:#302c30}
+}
