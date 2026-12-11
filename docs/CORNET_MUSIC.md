@@ -14,18 +14,20 @@ Cornet Music is a browser-first music experience inspired by Beatbump's separati
 - `src/lib/music/storage.ts`: legacy localStorage migration helpers plus IndexedDB blob storage for imported audio files.
 - `src/lib/music/types.ts`: normalized music entities.
 - `src/components/cornet-music-v2.css`: responsive Cornet Studio presentation.
-- `workers/music-search/src/index.js`: Cloudflare Worker that calls the unofficial YouTube Music Innertube search endpoint.
+- `workers/music-search/src/index.js`: source for the Cloudflare search Worker.
 
 ## Search service
 
-The Worker is deployed as `cornet-music-search` at:
+The active replacement Worker is `cornet-music-search-v2`:
 
-- `https://cornet-music-search.axd48359.workers.dev/health`
-- `POST https://cornet-music-search.axd48359.workers.dev/v1/search` with JSON body `{"query":"artist or song"}`
+- Health: `https://cornet-music-search-v2.axd48359.workers.dev/health`
+- Search: `POST https://cornet-music-search-v2.axd48359.workers.dev/v1/search`
+- Request body: `{"query":"artist or song"}`
+- Optional frontend override: `VITE_CORNET_MUSIC_SEARCH_URL`
 
-The Worker validates the query, restricts browser origins to the Cornet Lovable production/preview origins, normalizes track metadata, and caches successful search results briefly at the edge. It does not require a YouTube API key or Google OAuth credentials.
+The Worker enables its `workers.dev` subdomain, answers CORS preflight requests, validates requests from Cornet Lovable production/preview origins, normalizes YouTube Music Innertube results, and briefly caches successful results. It does not require a YouTube API key or Google OAuth credentials.
 
-This is a server-side adapter, not an official YouTube Music API. Innertube is undocumented and may change or become restricted. A successful Cloudflare deployment confirms the Worker was accepted by the platform; the live upstream search still needs a runtime smoke test and may fail if YouTube rejects the request.
+This is a server-side adapter, not an official YouTube Music API. Innertube is undocumented and may change or become restricted. Deployment success confirms the Worker was accepted by Cloudflare, but live upstream search still requires a browser/runtime smoke test; a successful health response does not guarantee YouTube will accept the search request.
 
 ## Privacy
 
@@ -52,11 +54,11 @@ Imported local files play through the browser's native `HTMLAudioElement`, indep
 5. Add several tracks to the queue, reorder them with drag and drop, remove one, and verify next/previous behavior.
 6. Create a playlist, add tracks from search results, reload, and verify its contents remain available.
 7. Import a small audio file, reload `/music`, and confirm the file remains listed and playable.
-5. Remove one imported file and confirm it disappears after reloading.
-6. Clear the local music library and confirm both localStorage metadata and IndexedDB audio blobs are removed.
-7. Open Now Playing and confirm the artwork palette updates, the YouTube surface remains visible, and the LRCLIB state is either synchronized, plain, or a clear no-match message.
-8. Test shuffle, all three repeat modes, Media Session actions, keyboard shortcuts and sleep timer.
-9. Import two local tracks, enable a 2–8 second crossfade, and confirm the incoming track fades in while the outgoing track fades out. Confirm YouTube playback does not claim to crossfade.
-10. If upstream search breaks, update only the Worker provider adapter; keep the browser contract stable.
+8. Remove one imported file and confirm it disappears after reloading.
+9. Clear the local music library and confirm both localStorage metadata and IndexedDB audio blobs are removed.
+10. Open Now Playing and confirm the artwork palette updates, the YouTube surface remains visible, and the LRCLIB state is either synchronized, plain, or a clear no-match message.
+11. Test shuffle, all three repeat modes, Media Session actions, keyboard shortcuts and sleep timer.
+12. Import two local tracks, enable a 2–8 second crossfade, and confirm the incoming track fades in while the outgoing track fades out. Confirm YouTube playback does not claim to crossfade.
+13. If upstream search breaks, update only the Worker provider adapter; keep the browser contract stable.
 
 No music library data or listening history should be added to Supabase.
