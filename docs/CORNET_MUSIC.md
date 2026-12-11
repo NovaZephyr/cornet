@@ -6,6 +6,8 @@ Cornet Music is a browser-first music experience inspired by Beatbump's separati
 
 - `src/components/CornetMusic.tsx`: Cornet Music interface, YouTube/local playback, queue and playlist controls.
 - `src/store/music-library.ts`: Zustand store for queue, favorites, playlists, history and track metadata, persisted in localStorage.
+- `src/lib/music/lyrics.ts`: LRCLIB client with synchronized LRC parsing and plain-lyrics fallback.
+- `src/lib/music/artwork-palette.ts`: extracts an accent color from the current cover when browser canvas access is allowed.
 - `src/lib/music/youtube-iframe.ts`: singleton loader and typed wrapper for the official YouTube IFrame Player API.
 - `src/lib/music/youtube-music.ts`: typed client for the Cornet Music Search Worker; its URL can be overridden with `VITE_CORNET_MUSIC_SEARCH_URL`.
 - `src/lib/music/storage.ts`: legacy localStorage migration helpers plus IndexedDB blob storage for imported audio files.
@@ -43,6 +45,7 @@ Imported local files play through the browser's native `HTMLAudioElement`, indep
 7. Import a small audio file, reload `/music`, and confirm the file remains listed and playable.
 5. Remove one imported file and confirm it disappears after reloading.
 6. Clear the local music library and confirm both localStorage metadata and IndexedDB audio blobs are removed.
-7. If upstream search breaks, update only the Worker provider adapter; keep the browser contract stable.
+7. Open Now Playing and confirm the artwork palette updates, the YouTube surface remains visible, and the LRCLIB state is either synchronized, plain, or a clear no-match message.
+8. If upstream search breaks, update only the Worker provider adapter; keep the browser contract stable.
 
 No music library data or listening history should be added to Supabase.
