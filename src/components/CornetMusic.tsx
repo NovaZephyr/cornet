@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
   AudioLines, Disc3, Heart, Library, ListMusic, Music2, Pause, Play,
-  Plus, Search, SkipBack, SkipForward, Trash2, Volume2, Upload, FolderOpen, ListPlus, X, GripVertical, Maximize2,
+  Plus, Search, SkipBack, SkipForward, Trash2, Volume2, Upload, ListPlus, X, GripVertical, Maximize2,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
