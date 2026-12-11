@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
   AudioLines, Disc3, Heart, Library, ListMusic, Music2, Pause, Play,
-  Plus, Search, SkipBack, SkipForward, Trash2, Volume2, Upload, FolderOpen, ListPlus, X, GripVertical,
+  Plus, Search, SkipBack, SkipForward, Trash2, Volume2, Upload, FolderOpen, ListPlus, X, GripVertical, Maximize2,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,8 @@ import { searchYouTubeMusic } from "@/lib/music/youtube-music";
 import { loadYouTubeIframeApi, type YouTubePlayer } from "@/lib/music/youtube-iframe";
 import type { MusicSection, MusicTrack } from "@/lib/music/types";
 import { selectPlaylistTracks, useMusicLibraryStore } from "@/store/music-library";
+import { fetchLyrics, type LyricsResult } from "@/lib/music/lyrics";
+import { extractArtworkPalette } from "@/lib/music/artwork-palette";
 import "./cornet-music-v2.css";
 
 const fallbackThumb = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
@@ -52,6 +54,10 @@ export function CornetMusic() {
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(75);
   const [expanded, setExpanded] = useState(false);
+  const [lyrics, setLyrics] = useState<LyricsResult | null>(null);
+  const [lyricsLoading, setLyricsLoading] = useState(false);
+  const [lyricsError, setLyricsError] = useState("");
+  const [accentColor, setAccentColor] = useState("rgb(240, 68, 56)");
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const youtubeMountRef = useRef<HTMLDivElement | null>(null);
@@ -61,6 +67,8 @@ export function CornetMusic() {
   const volumeRef = useRef(volume);
   volumeRef.current = volume;
   const isYoutubeCurrent = Boolean(current && current.source !== "local");
+  const artworkSrc = current ? (current.thumbnail || (current.source !== "local" ? fallbackThumb(current.videoId) : "")) : "";
+  const activeLyricIndex = useMemo(() => lyrics?.synced ? lyrics.lines.reduce((active, line, index) => line.time !== null && line.time <= elapsed ? index : active, -1) : -1, [lyrics, elapsed]);
   const objectUrlsRef = useRef<Map<string, string>>(new Map());
   const queueRef = useRef(queue);
   const currentRef = useRef(current);
@@ -117,6 +125,40 @@ export function CornetMusic() {
   }, []);
 
   useEffect(() => { if (audioRef.current) audioRef.current.volume = volume / 100; }, [volume]);
+
+  useEffect(() => {
+    if (!current) {
+      setLyrics(null);
+      setLyricsError("");
+      setLyricsLoading(false);
+      setAccentColor("rgb(240, 68, 56)");
+      return;
+    }
+    const controller = new AbortController();
+    setLyrics(null);
+    setLyricsError("");
+    setLyricsLoading(true);
+    void fetchLyrics(current, controller.signal).then((result) => {
+      if (!controller.signal.aborted) setLyrics(result);
+    }).catch((cause) => {
+      if (!controller.signal.aborted) setLyricsError(cause instanceof Error ? cause.message : "No se pudieron cargar las letras.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setLyricsLoading(false);
+    });
+    return () => controller.abort();
+  }, [current?.videoId, current?.title, current?.artist, current?.album, current?.duration]);
+
+  useEffect(() => {
+    if (!artworkSrc) {
+      setAccentColor("rgb(240, 68, 56)");
+      return;
+    }
+    let active = true;
+    void extractArtworkPalette(artworkSrc).then((color) => {
+      if (active && color) setAccentColor(color);
+    });
+    return () => { active = false; };
+  }, [artworkSrc]);
 
   // Keep one visible IFrame instance for the current YouTube session.
   // Switching tracks uses loadVideoById so the API does not replace a detached React node.
@@ -329,7 +371,7 @@ export function CornetMusic() {
   );
 
   return <AppShell studio>
-    <div className="cmv-app">
+    <div className="cmv-app" style={{ "--cmv-accent": accentColor } as CSSProperties}>
       <aside className="cmv-sidebar">
         <div className="cmv-brand"><span><AudioLines size={20}/></span><div><b>Cornet Music</b><small>Tu espacio musical</small></div></div>
         <nav>
@@ -363,10 +405,25 @@ export function CornetMusic() {
         </div>}
       </main>
       {current && current.source !== "local" && <div className="cmv-youtube-stage" aria-label="Reproductor de vídeo de YouTube"><div ref={youtubeMountRef}/>{!youtubeReady && <span>Cargando reproductor de YouTube…</span>}</div>}
+      {expanded && current && <section className="cmv-now-playing" aria-label="Ahora suena" style={{ "--cmv-accent": accentColor } as CSSProperties}>
+        <button className="cmv-now-playing-close" onClick={() => setExpanded(false)} aria-label="Cerrar pantalla de reproducción"><X size={22}/></button>
+        <div className="cmv-now-playing-art">
+          {artworkSrc ? <img src={artworkSrc} alt={`Carátula de ${current.title}`}/> : <span><Music2 size={72}/></span>}
+          <small>REPRODUCIENDO EN CORNET MUSIC</small>
+          <h1>{current.title}</h1>
+          <p>{current.artist}{current.album ? ` · ${current.album}` : ""}</p>
+        </div>
+        <div className="cmv-now-playing-lyrics">
+          <header><div><span>LETRAS</span><small>{lyrics?.synced ? "Sincronizadas" : lyrics ? "Letra" : "LRCLIB"}</small></div><a href="https://lrclib.net/" target="_blank" rel="noreferrer">LRCLIB ↗</a></header>
+          {lyricsLoading ? <div className="cmv-lyrics-state">Buscando letras…</div> : lyricsError ? <div className="cmv-lyrics-state">No se pudieron cargar las letras. Comprueba tu conexión.</div> : lyrics?.lines.length ? <div className="cmv-lyrics-lines">
+            {lyrics.lines.map((line, index) => <p key={`${line.time ?? "plain"}-${index}`} className={index === activeLyricIndex ? "is-active" : ""}>{line.text}</p>)}
+          </div> : <div className="cmv-lyrics-state">No encontramos letras para esta canción.</div>}
+        </div>
+      </section>}
       {current && <div className={`cmv-player ${expanded ? "expanded" : ""}`}>
-        <div className="cmv-now" onClick={() => setExpanded(!expanded)}>{current.thumbnail || current.source !== "local" ? <img src={current.thumbnail || fallbackThumb(current.videoId)} alt=""/> : <span className="cmv-now-placeholder"><Music2 size={22}/></span>}<span><b>{current.title}</b><small>{current.artist}</small></span></div>
+        <div className="cmv-now" onClick={() => setExpanded(true)}>{current.thumbnail || current.source !== "local" ? <img src={current.thumbnail || fallbackThumb(current.videoId)} alt=""/> : <span className="cmv-now-placeholder"><Music2 size={22}/></span>}<span><b>{current.title}</b><small>{current.artist}</small></span></div>
         <div className="cmv-controls"><div><button onClick={previous} aria-label="Anterior"><SkipBack/></button><button className="cmv-play" onClick={() => { if (current.source === "local") { const audio = audioRef.current; if (!audio) return; if (playing) audio.pause(); else void audio.play().catch(() => setError("No se pudo reanudar el audio.")); } else if (playing) youtubePlayerRef.current?.pauseVideo(); else youtubePlayerRef.current?.playVideo(); }} aria-label={playing ? "Pausar" : "Reproducir"}>{playing ? <Pause/> : <Play/>}</button><button onClick={next} aria-label="Siguiente"><SkipForward/></button></div><input aria-label="Progreso" type="range" min="0" max={Math.max(duration, 1)} value={Math.min(elapsed, duration || 1)} onChange={(event) => { const time = Number(event.target.value); if (current.source === "local" && audioRef.current) audioRef.current.currentTime = time; else youtubePlayerRef.current?.seekTo(time, true); }}/><small>{formatTime(elapsed)} / {formatTime(duration)}</small></div>
-        <div className="cmv-volume"><Volume2/><input aria-label="Volumen" type="range" min="0" max="100" value={volume} onChange={(event) => setVolume(Number(event.target.value))}/><button onClick={() => toggleFavorite(current)}><Heart/></button><button onClick={() => setExpanded(!expanded)}><FolderOpen/></button></div>
+        <div className="cmv-volume"><Volume2/><input aria-label="Volumen" type="range" min="0" max="100" value={volume} onChange={(event) => setVolume(Number(event.target.value))}/><button onClick={() => toggleFavorite(current)}><Heart/></button><button onClick={() => setExpanded(true)} aria-label="Abrir pantalla Ahora suena"><Maximize2/></button></div>
       </div>}
       {current && current.source !== "local" && <div className="cmv-youtube-status">Reproducción mediante YouTube · {youtubeReady ? "Conectado" : "Conectando…"}</div>}
       {!current && <div className="cmv-player-placeholder"><Music2/><span>Selecciona una canción para empezar a escuchar</span></div>}
