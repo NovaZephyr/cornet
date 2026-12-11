@@ -8,6 +8,7 @@ import { VideoCard } from "@/components/VideoCard";
 import { ChannelAvatar, VerifiedBadge } from "@/components/Media";
 import { fetchHomeFeed, fetchVideos, searchChannels, type VideoSort } from "@/lib/queries";
 import { useTheme } from "@/hooks/useTheme";
+import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
 
 type HomeSearch = { q?: string; sort?: VideoSort | "recommended" };
 
@@ -28,6 +29,7 @@ function HomePage() {
   const sort = search.sort ?? "recommended";
   const isRecommended = sort === "recommended";
   const isCornet2016Home = theme === "cornet-2016" && !q;
+  const isLiquidGlassHome = theme === "liquid-glass" && !q;
 
   const videosQuery = useQuery({
     queryKey: ["home-feed", q ?? null, sort],
@@ -219,16 +221,32 @@ function HomePage() {
                   <p className="text-sm text-muted-foreground">{isRecommended ? "Recomendados para ti" : "Videos filtrados"}</p>
                 )}
               </div>
-              <Select value={sort} onValueChange={(value) => void navigate({ to: "/", search: (prev) => ({ ...prev, sort: value as HomeSearch["sort"] }) })}>
-                <SelectTrigger className="w-48"><SelectValue placeholder="Ordenar" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="recommended">Recomendados</SelectItem>
-                  <SelectItem value="subscribers">Más suscripciones</SelectItem>
-                  <SelectItem value="views">Más vistos</SelectItem>
-                  <SelectItem value="recent">Más recientes</SelectItem>
-                  <SelectItem value="oldest">Más antiguos</SelectItem>
-                </SelectContent>
-              </Select>
+              {isLiquidGlassHome ? (
+                <GlassTabs
+                  aria-label="Ordenar videos"
+                  size="md"
+                  value={sort}
+                  onValueChange={(value) => void navigate({ to: "/", search: (prev) => ({ ...prev, sort: value as HomeSearch["sort"] }) })}
+                  options={[
+                    { value: "recommended", label: "Para ti" },
+                    { value: "subscribers", label: "Suscripciones" },
+                    { value: "views", label: "Más vistos" },
+                    { value: "recent", label: "Recientes" },
+                    { value: "oldest", label: "Antiguos" },
+                  ]}
+                />
+              ) : (
+                <Select value={sort} onValueChange={(value) => void navigate({ to: "/", search: (prev) => ({ ...prev, sort: value as HomeSearch["sort"] }) })}>
+                  <SelectTrigger className="w-48"><SelectValue placeholder="Ordenar" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="recommended">Recomendados</SelectItem>
+                    <SelectItem value="subscribers">Más suscripciones</SelectItem>
+                    <SelectItem value="views">Más vistos</SelectItem>
+                    <SelectItem value="recent">Más recientes</SelectItem>
+                    <SelectItem value="oldest">Más antiguos</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
             </div>
 
             {q && channelsQuery.data && channelsQuery.data.length > 0 && (
