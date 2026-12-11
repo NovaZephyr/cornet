@@ -33,6 +33,8 @@ export function CornetMusic() {
   const reorderQueue = useMusicLibraryStore((state) => state.reorderQueue);
   const setQueue = useMusicLibraryStore((state) => state.setQueue);
   const rememberTracks = useMusicLibraryStore((state) => state.rememberTracks);
+  const restoreLocalTracks = useMusicLibraryStore((state) => state.restoreLocalTracks);
+  const removeTrackReferences = useMusicLibraryStore((state) => state.removeTrackReferences);
   const toggleFavoriteInStore = useMusicLibraryStore((state) => state.toggleFavorite);
   const addHistory = useMusicLibraryStore((state) => state.addHistory);
   const createPlaylistInStore = useMusicLibraryStore((state) => state.createPlaylist);
@@ -76,12 +78,12 @@ export function CornetMusic() {
         return { ...track, audioUrl };
       });
       setLocalTracks(restored);
-      rememberTracks(restored);
+      restoreLocalTracks(restored);
     }).catch((cause) => {
       if (!cancelled) setError(cause instanceof Error ? cause.message : "No se pudo restaurar tu biblioteca local.");
     });
     return () => { cancelled = true; };
-  }, [rememberTracks]);
+  }, [restoreLocalTracks]);
 
   useEffect(() => {
     const audio = new Audio();
@@ -255,6 +257,7 @@ export function CornetMusic() {
         setCurrent(null); setPlaying(false); setElapsed(0); setDuration(0);
       }
       setLocalTracks((items) => items.filter((item) => item.videoId !== track.videoId));
+      removeTrackReferences(track.videoId);
       setQueue((items) => items.filter((item) => item.videoId !== track.videoId));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo eliminar el archivo local.");
@@ -285,6 +288,7 @@ export function CornetMusic() {
     try {
       const found = await searchYouTubeMusic(query.trim());
       setResults(found);
+      rememberTracks(found);
       if (!found.length) setError("No encontramos canciones. También puedes buscar directamente en YouTube Music.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo completar la búsqueda.");
@@ -331,7 +335,7 @@ export function CornetMusic() {
       </aside>
       <main className="cmv-main">
         <header className="cmv-header">
-          <div><span className="cmv-eyebrow">C O R N E T&nbsp; / &nbsp;M U S I C</span><h1>{section === "home" ? "Tu música, a tu manera." : section === "search" ? "Explorar música" : "Tu biblioteca"}</h1></div>
+          <div><span className="cmv-eyebrow">C O R N E T&nbsp; / &nbsp;M U S I C</span><h1>{section === "home" ? "Tu música, a tu manera." : section === "search" ? "Explorar música" : section === "queue" ? "Tu cola de reproducción" : "Tu biblioteca"}</h1></div>
           <form onSubmit={submitSearch}><Search size={18}/><Input id="cmv-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Canciones, artistas, álbumes…" /><Button type="submit" disabled={loading}>{loading ? "Buscando…" : "Buscar"}</Button></form>
         </header>
         {error && <div className="cmv-error" role="status">{error} <a href={`https://music.youtube.com/search?q=${encodeURIComponent(query)}`} target="_blank" rel="noreferrer">Abrir YouTube Music ↗</a></div>}
