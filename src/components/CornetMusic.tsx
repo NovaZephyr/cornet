@@ -272,6 +272,84 @@ export function CornetMusic() {
   };
   playTrackRef.current = playTrack;
 
+  const getNextTrack = () => {
+    const list = queueRef.current;
+    if (!list.length) return null;
+    const index = list.findIndex((track) => track.videoId === currentRef.current?.videoId);
+    if (shuffle && list.length > 1) {
+      const candidates = list.filter((track) => track.videoId !== currentRef.current?.videoId);
+      return candidates[Math.floor(Math.random() * candidates.length)] ?? null;
+    }
+    if (index >= 0 && index < list.length - 1) return list[index + 1];
+    return repeatMode === "all" ? list[0] : null;
+  };
+
+  const advance = () => {
+    if (repeatMode === "one" && currentRef.current) {
+      const track = currentRef.current;
+      if (track.source === "local" && audioRef.current) {
+        audioRef.current.currentTime = 0;
+        void audioRef.current.play().catch(() => setError("No se pudo repetir la canción."));
+      } else {
+        youtubePlayerRef.current?.seekTo(0, true);
+        youtubePlayerRef.current?.playVideo();
+      }
+      return;
+    }
+    const following = getNextTrack();
+    if (following) playTrackRef.current(following, false);
+    else setPlaying(false);
+  };
+  advanceRef.current = advance;
+
+  crossfadeRef.current = () => {
+    const active = currentRef.current;
+    const outgoing = audioRef.current;
+    if (!crossfadeSeconds || !active || active.source !== "local" || !outgoing || !duration) return;
+    if (duration - outgoing.currentTime > crossfadeSeconds || crossfadeStartedRef.current === active.videoId) return;
+    const incomingTrack = getNextTrack();
+    if (!incomingTrack || incomingTrack.source !== "local" || !incomingTrack.audioUrl) return;
+    crossfadeStartedRef.current = active.videoId;
+    const incoming = new Audio(incomingTrack.audioUrl);
+    incoming.preload = "auto";
+    incoming.volume = 0;
+    incoming.onplay = () => setPlaying(true);
+    incoming.onpause = () => setPlaying(false);
+    incoming.ontimeupdate = () => setElapsed(incoming.currentTime || 0);
+    incoming.onloadedmetadata = () => setDuration(Number.isFinite(incoming.duration) ? incoming.duration : 0);
+    incoming.onended = () => advanceRef.current();
+    crossfadeAudioRef.current = incoming;
+    void incoming.play().then(() => {
+      setCurrent(incomingTrack);
+      currentRef.current = incomingTrack;
+      setElapsed(0);
+      setDuration(Number.isFinite(incoming.duration) ? incoming.duration : 0);
+      addHistory(incomingTrack);
+      const started = performance.now();
+      const fadeMs = crossfadeSeconds * 1000;
+      if (crossfadeTimerRef.current !== null) window.clearInterval(crossfadeTimerRef.current);
+      crossfadeTimerRef.current = window.setInterval(() => {
+        const progress = Math.min(1, (performance.now() - started) / fadeMs);
+        outgoing.volume = Math.max(0, (volumeRef.current / 100) * (1 - progress));
+        incoming.volume = Math.min(1, (volumeRef.current / 100) * progress);
+        if (progress >= 1) {
+          if (crossfadeTimerRef.current !== null) window.clearInterval(crossfadeTimerRef.current);
+          crossfadeTimerRef.current = null;
+          outgoing.pause();
+          outgoing.removeAttribute("src");
+          outgoing.load();
+          audioRef.current = incoming;
+          crossfadeAudioRef.current = null;
+          crossfadeStartedRef.current = null;
+        }
+      }, 40);
+    }).catch(() => {
+      crossfadeAudioRef.current = null;
+      crossfadeStartedRef.current = null;
+      playTrackRef.current(incomingTrack, false);
+    });
+  };
+
   const importAudioFiles = async (files: FileList | null) => {
     if (!files?.length) return;
     const accepted = Array.from(files).filter((file) =>
