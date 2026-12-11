@@ -156,3 +156,94 @@ html[data-theme="liquid-glass"] .cn-watch-page { color: #142033; }
   html[data-theme="liquid-glass"] *::before,
   html[data-theme="liquid-glass"] *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Page navigation: explore categories, settings sections and home filters. */
+html[data-theme="liquid-glass"] .cn-explore-nav,
+html[data-theme="liquid-glass"] .cn-settings-nav,
+html[data-theme="liquid-glass"] .cn-cosmephant-home-tabs,
+html[data-theme="liquid-glass"] .cn-polymer-home-tabs,
+html[data-theme="liquid-glass"] .cn-cosmic-home-tabs {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+}
+html[data-theme="liquid-glass"] .cn-explore-nav a,
+html[data-theme="liquid-glass"] .cn-settings-nav button,
+html[data-theme="liquid-glass"] .cn-cosmephant-home-tabs button,
+html[data-theme="liquid-glass"] .cn-polymer-home-tabs button,
+html[data-theme="liquid-glass"] .cn-cosmic-home-tabs button {
+  min-height: 38px; padding: 0 15px; border: 1px solid rgb(255 255 255 / 82%);
+  border-radius: 999px; background: rgb(255 255 255 / 54%); color: #526d89;
+  box-shadow: inset 0 1px 0 #fff, 0 4px 13px rgb(44 78 119 / 6%);
+  text-decoration: none; font-size: 12px; font-weight: 600;
+}
+html[data-theme="liquid-glass"] .cn-explore-nav a.is-active,
+html[data-theme="liquid-glass"] .cn-settings-nav button[data-active="true"],
+html[data-theme="liquid-glass"] .cn-cosmephant-home-tabs button.is-active,
+html[data-theme="liquid-glass"] .cn-polymer-home-tabs button.is-active,
+html[data-theme="liquid-glass"] .cn-cosmic-home-tabs button.is-active {
+  border-color: #fff; background: rgb(255 255 255 / 90%); color: #0874dc;
+  box-shadow: 0 6px 17px rgb(36 93 151 / 12%), inset 0 1px 0 #fff;
+}
+html[data-theme="liquid-glass"] .cn-explore-category-link { min-height: 36px; }
+html[data-theme="liquid-glass"] .cn-cosmephant-video-grid > *,
+html[data-theme="liquid-glass"] .cn-cosmic-grid > *,
+html[data-theme="liquid-glass"] .cn-polymer-video-grid > * { min-width: 0; }
+html[data-theme="liquid-glass"] .cn-cosmephant-home-heading,
+html[data-theme="liquid-glass"] .cn-cosmic-shelf-heading,
+html[data-theme="liquid-glass"] .cn-polymer-shelf-heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px;
+}
+html[data-theme="liquid-glass"] .cn-cosmephant-home-heading h1,
+html[data-theme="liquid-glass"] .cn-cosmic-shelf-heading h2,
+html[data-theme="liquid-glass"] .cn-polymer-shelf-heading h2 { color: #19324f; font-weight: 700; }
+html[data-theme="liquid-glass"] .cn-video-card,
+html[data-theme="liquid-glass"] [class*="video-card"] {
+  border-color: rgb(255 255 255 / 62%);
+}
+html[data-theme="liquid-glass"] .cn-video-card a,
+html[data-theme="liquid-glass"] [class*="video-card"] a { color: #19324f; }
+html[data-theme="liquid-glass"] .cn-video-card img,
+html[data-theme="liquid-glass"] [class*="video-card"] img { border-radius: 15px; }
+html[data-theme="liquid-glass"] .cn-settings-nav {
+  padding: 6px; border: 1px solid rgb(255 255 255 / 76%); border-radius: 18px;
+  background: rgb(255 255 255 / 36%); box-shadow: inset 0 1px 0 #fff;
+}
+html[data-theme="liquid-glass"] .cmv-app { color: #18324f; background: transparent; }
+html[data-theme="liquid-glass"] .cmv-sidebar {
+  border-color: rgb(255 255 255 / 72%); background: rgb(236 245 255 / 62%);
+  -webkit-backdrop-filter: blur(24px) saturate(155%); backdrop-filter: blur(24px) saturate(155%);
+}
+html[data-theme="liquid-glass"] .cmv-main { background: transparent; }
+html[data-theme="liquid-glass"] .cmv-header,
+html[data-theme="liquid-glass"] .cmv-hero,
+html[data-theme="liquid-glass"] .cmv-section,
+html[data-theme="liquid-glass"] .cmv-playlist,
+html[data-theme="liquid-glass"] .cmv-privacy {
+  border-color: rgb(255 255 255 / 78%); border-radius: 20px;
+  background: rgb(255 255 255 / 58%); color: #25415f;
+  box-shadow: 0 12px 30px rgb(38 74 117 / 7%), inset 0 1px 0 #fff;
+  -webkit-backdrop-filter: blur(18px) saturate(145%); backdrop-filter: blur(18px) saturate(145%);
+}
+html[data-theme="liquid-glass"] .cmv-track-list { border-color: rgb(86 119 154 / 13%); }
+html[data-theme="liquid-glass"] .cmv-track-list:hover { background: rgb(255 255 255 / 60%); }
+html[data-theme="liquid-glass"] .cmv-player,
+html[data-theme="liquid-glass"] .cmv-player-placeholder {
+  border: 1px solid rgb(255 255 255 / 78%); border-radius: 20px;
+  background: rgb(239 247 255 / 86%); color: #23415f;
+  box-shadow: 0 16px 38px rgb(32 65 106 / 14%), inset 0 1px 0 #fff;
+  -webkit-backdrop-filter: blur(28px) saturate(160%); backdrop-filter: blur(28px) saturate(160%);
+}
+html[data-theme="liquid-glass"] .cmv-player button,
+html[data-theme="liquid-glass"] .cmv-player-placeholder button {
+  border: 1px solid rgb(255 255 255 / 88%); border-radius: 999px;
+  background: rgb(255 255 255 / 66%); color: #176fc2;
+}
+html[data-theme="liquid-glass"] .cmv-player .cmv-play {
+  background: linear-gradient(145deg,#2394ff,#0872db); color: white;
+}
+@media (max-width: 760px) {
+  html[data-theme="liquid-glass"] .cn-settings-nav { overflow-x: auto; flex-wrap: nowrap; }
+  html[data-theme="liquid-glass"] .cn-settings-nav button { flex: 0 0 auto; }
+  html[data-theme="liquid-glass"] .cmv-sidebar { border-radius: 0 0 18px 18px; }
+  html[data-theme="liquid-glass"] .cmv-player,
+  html[data-theme="liquid-glass"] .cmv-player-placeholder { border-radius: 18px 18px 0 0; }
+}
