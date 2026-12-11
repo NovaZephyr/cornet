@@ -1,6 +1,6 @@
 const YT_ENDPOINT = "https://music.youtube.com/youtubei/v1/search?prettyPrint=false";
 const CONTEXT = { client: { clientName: "WEB_REMIX", clientVersion: "1.20260601.03.00", hl: "es", gl: "PE" } };
-const ALLOWED_ORIGIN = /^https:\/\/(?:preview--)?cornet(?:-[a-z0-9-]+)?\.lovable\.app$/i;
+const ALLOWED_ORIGIN = /^https:\/\/(?:(?:preview--)?cornet(?:-[a-z0-9-]+)?\.lovable\.app|(?:id-)?preview--077aa008-853d-4e9e-9a93-a035ee54e3b8\.lovable\.app|077aa008-853d-4e9e-9a93-a035ee54e3b8\.lovableproject\.com)$/i;
 
 function cors(origin) {
   return {
@@ -48,7 +48,7 @@ export default {
   async fetch(request, env, ctx) {
     const origin = request.headers.get("Origin") || "", headers = cors(origin), url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
-    if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, service: "cornet-music-search", provider: "youtube-music-innertube" }, 200, headers);
+    if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, service: "cornet-music-search-v2", provider: "youtube-music-innertube" }, 200, headers);
     if (url.pathname !== "/v1/search" || request.method !== "POST") return json({ error: "Not found" }, 404, headers);
     if (origin && !ALLOWED_ORIGIN.test(origin)) return json({ error: "Origin not allowed" }, 403, headers);
     if (Number(request.headers.get("Content-Length") || 0) > 4096) return json({ error: "Request too large" }, 413, headers);

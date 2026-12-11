@@ -18,12 +18,12 @@ Cornet Music is a browser-first music experience inspired by Beatbump's separati
 
 ## Search service
 
-The Worker is deployed as `cornet-music-search` at:
+The Worker is deployed as `cornet-music-search-v2` at:
 
-- `https://cornet-music-search.axd48359.workers.dev/health`
-- `POST https://cornet-music-search.axd48359.workers.dev/v1/search` with JSON body `{"query":"artist or song"}`
+- `https://cornet-music-search-v2.axd48359.workers.dev/health`
+- `POST https://cornet-music-search-v2.axd48359.workers.dev/v1/search` with JSON body `{"query":"artist or song"}`
 
-The Worker validates the query, restricts browser origins to the Cornet Lovable production/preview origins, normalizes track metadata, and caches successful search results briefly at the edge. It does not require a YouTube API key or Google OAuth credentials.
+The Worker validates the query, restricts browser origins to the Cornet Lovable production/preview origins, normalizes track metadata, and caches successful search results (allowed origins include https://cornet.lovable.app and https://id-preview--077aa008-853d-4e9e-9a93-a035ee54e3b8.lovable.app; the old `cornet-music-search` Worker hostname is obsolete and must not be used) briefly at the edge. It does not require a YouTube API key or Google OAuth credentials.
 
 This is a server-side adapter, not an official YouTube Music API. Innertube is undocumented and may change or become restricted. A successful Cloudflare deployment confirms the Worker was accepted by the platform; the live upstream search still needs a runtime smoke test and may fail if YouTube rejects the request.
 

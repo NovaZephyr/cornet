@@ -1,6 +1,21 @@
 import type { MusicTrack } from "./types";
 
-const SEARCH_ENDPOINT = import.meta.env.VITE_CORNET_MUSIC_SEARCH_URL || "https://cornet-music-search.axd48359.workers.dev/v1/search";
+const DEFAULT_SEARCH_ENDPOINT = "https://cornet-music-search-v2.axd48359.workers.dev/v1/search";
+const OBSOLETE_SEARCH_HOST = "cornet-music-search" + ".axd48359.workers.dev";
+
+function resolveSearchEndpoint(): string {
+  const override = import.meta.env.VITE_CORNET_MUSIC_SEARCH_URL;
+  if (typeof override !== "string" || !override.trim()) return DEFAULT_SEARCH_ENDPOINT;
+  try {
+    const url = new URL(override.trim());
+    if (url.protocol !== "https:" || url.hostname === OBSOLETE_SEARCH_HOST || url.pathname !== "/v1/search") return DEFAULT_SEARCH_ENDPOINT;
+    return url.toString();
+  } catch {
+    return DEFAULT_SEARCH_ENDPOINT;
+  }
+}
+
+const SEARCH_ENDPOINT = resolveSearchEndpoint();
 
 type SearchResponse = { tracks?: MusicTrack[]; error?: string };
 
