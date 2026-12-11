@@ -425,3 +425,73 @@ html[data-theme="liquid-glass"] .cn-studio-mobile-nav button {
     background: #edf5ff;
   }
 }
+
+
+/* Header and home-feed alignment: keep the Liquid Glass shell on one measured grid. */
+html[data-theme="liquid-glass"] .cn-shell[data-theme-id="liquid-glass"] .cn-shell-header {
+  min-height: 60px;
+  padding-inline: clamp(12px, 2vw, 28px);
+}
+html[data-theme="liquid-glass"] .cn-shell[data-theme-id="liquid-glass"] .cn-shell-header-main {
+  min-height: 60px;
+  grid-template-columns: minmax(200px, 1fr) minmax(240px, min(30vw, 560px)) minmax(200px, 1fr);
+  gap: clamp(8px, 1.4vw, 18px);
+}
+html[data-theme="liquid-glass"] .cn-shell[data-theme-id="liquid-glass"] .cn-shell-search--centered {
+  width: 100%;
+  max-width: 560px;
+  min-width: 0;
+}
+html[data-theme="liquid-glass"] .cn-shell[data-theme-id="liquid-glass"] .cn-shell-search--centered [data-glass-host] {
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+html[data-theme="liquid-glass"] .cn-shell[data-theme-id="liquid-glass"] .cn-shell-search--centered > button {
+  flex: 0 0 40px;
+}
+html[data-theme="liquid-glass"] .cn-shell[data-theme-id="liquid-glass"] .cn-shell-main > main.cn-cosmephant-main {
+  padding-top: 20px;
+}
+html[data-theme="liquid-glass"] .cn-cosmephant-home-feed {
+  min-width: 0;
+}
+html[data-theme="liquid-glass"] .cn-cosmephant-video-grid {
+  align-items: start;
+}
+html[data-theme="liquid-glass"] .cn-cosmephant-video-grid > * {
+  min-width: 0;
+}
+html[data-theme="liquid-glass"] .cn-cosmephant-video-grid a:has(> img[src$="no-thumbnail.svg"]) {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 18%);
+  background:
+    radial-gradient(circle at 50% 42%, rgb(255 255 255 / 13%), transparent 34%),
+    linear-gradient(145deg, #27384d, #172538 58%, #31465e);
+}
+html[data-theme="liquid-glass"] .cn-cosmephant-video-grid a:has(> img[src$="no-thumbnail.svg"]) > img {
+  opacity: .42;
+  filter: grayscale(1) contrast(.9);
+}
+@media (max-width: 900px) {
+  html[data-theme="liquid-glass"] .cn-shell[data-theme-id="liquid-glass"] .cn-shell-header-main {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
+@media (max-width: 700px) {
+  html[data-theme="liquid-glass"] .cn-shell[data-theme-id="liquid-glass"] .cn-shell-header {
+    min-height: calc(102px + env(safe-area-inset-top));
+  }
+  html[data-theme="liquid-glass"] .cn-shell[data-theme-id="liquid-glass"] .cn-shell-header-main {
+    min-height: 98px;
+  }
+  html[data-theme="liquid-glass"] .cn-shell[data-theme-id="liquid-glass"] .cn-shell-search--centered {
+    max-width: none;
+  }
+  html[data-theme="liquid-glass"] .cn-shell[data-theme-id="liquid-glass"] .cn-shell-main > main.cn-cosmephant-main {
+    padding-top: 16px;
+  }
+}
