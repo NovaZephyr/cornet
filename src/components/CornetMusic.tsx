@@ -435,6 +435,99 @@ export function CornetMusic() {
     setActivePlaylistId(id);
     setSection("library");
   };
+  useEffect(() => {
+    if (!sleepMinutes) return;
+    const timer = window.setTimeout(() => {
+      if (currentRef.current?.source === "local") audioRef.current?.pause();
+      else youtubePlayerRef.current?.pauseVideo();
+      setPlaying(false);
+      setSleepMinutes(0);
+    }, sleepMinutes * 60_000);
+    return () => window.clearTimeout(timer);
+  }, [sleepMinutes]);
+
+  const seekTo = (time: number) => {
+    const target = Math.max(0, Math.min(duration || time, time));
+    if (currentRef.current?.source === "local" && audioRef.current) audioRef.current.currentTime = target;
+    else youtubePlayerRef.current?.seekTo(target, true);
+    setElapsed(target);
+  };
+  const seekBy = (delta: number) => seekTo(elapsed + delta);
+
+  useEffect(() => {
+    if (!current || !("mediaSession" in navigator)) return;
+    const session = navigator.mediaSession;
+    session.metadata = new MediaMetadata({
+      title: current.title,
+      artist: current.artist,
+      album: current.album || "Cornet Music",
+      artwork: artworkSrc ? [{ src: artworkSrc, sizes: "512x512", type: "image/jpeg" }] : [],
+    });
+    const play = () => {
+      if (currentRef.current?.source === "local") void audioRef.current?.play();
+      else youtubePlayerRef.current?.playVideo();
+    };
+    const pause = () => {
+      if (currentRef.current?.source === "local") audioRef.current?.pause();
+      else youtubePlayerRef.current?.pauseVideo();
+    };
+    const handlers: Array<[MediaSessionAction, MediaSessionActionHandler | null]> = [
+      ["play", play],
+      ["pause", pause],
+      ["previoustrack", previous],
+      ["nexttrack", next],
+      ["seekbackward", (details) => seekBy(-(details.seekOffset ?? 10))],
+      ["seekforward", (details) => seekBy(details.seekOffset ?? 10)],
+      ["seekto", (details) => { if (details.seekTime !== undefined) seekTo(details.seekTime); }],
+    ];
+    handlers.forEach(([action, handler]) => {
+      try { session.setActionHandler(action, handler); } catch { /* unsupported action */ }
+    });
+    return () => handlers.forEach(([action]) => {
+      try { session.setActionHandler(action, null); } catch { /* unsupported action */ }
+    });
+  }, [current?.videoId, artworkSrc, playing, elapsed, duration]);
+
+  useEffect(() => {
+    if (!("mediaSession" in navigator) || !duration || !current) return;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration,
+        playbackRate: 1,
+        position: Math.min(elapsed, duration),
+      });
+    } catch { /* browser support varies */ }
+  }, [elapsed, duration, current?.videoId]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.code === "Space") {
+        event.preventDefault();
+        if (!currentRef.current) return;
+        if (currentRef.current.source === "local") {
+          if (playing) audioRef.current?.pause();
+          else void audioRef.current?.play().catch(() => setError("No se pudo reanudar el audio."));
+        } else if (playing) youtubePlayerRef.current?.pauseVideo();
+        else youtubePlayerRef.current?.playVideo();
+      } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        event.preventDefault();
+        seekBy(event.key === "ArrowRight" ? 5 : -5);
+      } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        event.preventDefault();
+        setVolume((value) => Math.max(0, Math.min(100, value + (event.key === "ArrowUp" ? 5 : -5))));
+      } else if (event.key.toLowerCase() === "n") next();
+      else if (event.key.toLowerCase() === "p") previous();
+      else if (event.key.toLowerCase() === "s") setShuffle((value) => !value);
+      else if (event.key.toLowerCase() === "r") setRepeatMode((value) => value === "off" ? "all" : value === "all" ? "one" : "off");
+      else if (event.key.toLowerCase() === "f" && currentRef.current) setExpanded((value) => !value);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [playing, elapsed, duration]);
+
   const playlistTracks = useMemo(() => new Map(playlists.map((playlist) => [playlist.id,
     selectPlaylistTracks(playlist, { ...catalog, ...Object.fromEntries(localTracks.map((track) => [track.videoId, track])) }),
   ])), [playlists, catalog, localTracks]);
