@@ -89,6 +89,7 @@ function AppShellFrame({ children, hideSidebar = false, fullscreen = false, stud
           mobileOpen={mobileOpen}
           cosmephant={cosmephantLayout || studioMode}
           centeredSearch={theme === "liquid-glass"}
+          liquidGlass={theme === "liquid-glass"}
           onMenuClick={handleMenuClick}
           menuHidden={false}
           logo={<ShellLogo studio={studioMode} />}

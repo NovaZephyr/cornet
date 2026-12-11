@@ -3,6 +3,7 @@ import { Menu, X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import corenetworkMark from "@/assets/corenetwork-mark.png";
 import { ShellSearch } from "./ShellSearch";
+import { GlassButton } from "@/components/liquid-glass";
 
 type HistoricalNavSearch = { view?: "channels" | "videos" | "series" };
 type HistoricalNavItem = { to: string; label: string; search?: HistoricalNavSearch };
@@ -19,6 +20,7 @@ type ShellHeaderProps = {
   historicalNavMode?: HistoricalNavMode;
   historicalSearch?: boolean;
   centeredSearch?: boolean;
+  liquidGlass?: boolean;
 };
 
 export function ShellHeader({
@@ -32,6 +34,7 @@ export function ShellHeader({
   historicalNavMode = "inline",
   historicalSearch = false,
   centeredSearch = false,
+  liquidGlass = false,
 }: ShellHeaderProps) {
   const hasHistoricalRow = historicalNavItems.length > 0 && historicalNavMode === "row";
 
@@ -39,14 +42,26 @@ export function ShellHeader({
     <header className={hasHistoricalRow ? "cn-shell-header cn-shell-header--historical" : "cn-shell-header"}>
       <div className="cn-shell-header-main">
         <div className="cn-shell-header-left">
-          {!menuHidden && <button
-            type="button"
-            className="cn-shell-icon-button"
-            aria-label={mobileOpen ? "Cerrar navegación" : "Mostrar navegación"}
-            onClick={onMenuClick}
-          >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>}
+          {!menuHidden && (liquidGlass ? (
+            <GlassButton
+              type="button"
+              size="md"
+              material="clear"
+              className="cn-shell-icon-button w-10 !px-0"
+              aria-label={mobileOpen ? "Cerrar navegación" : "Mostrar navegación"}
+              icon={mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              onClick={onMenuClick}
+            />
+          ) : (
+            <button
+              type="button"
+              className="cn-shell-icon-button"
+              aria-label={mobileOpen ? "Cerrar navegación" : "Mostrar navegación"}
+              onClick={onMenuClick}
+            >
+              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          ))}
 
           {logo}
 
