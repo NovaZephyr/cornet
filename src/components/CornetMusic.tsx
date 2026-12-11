@@ -85,7 +85,7 @@ export function CornetMusic() {
       const list = queueRef.current;
       const index = list.findIndex((track) => track.videoId === currentRef.current?.videoId);
       const nextTrack = list[index + 1];
-      if (nextTrack?.source === "local" && nextTrack.audioUrl) playTrack(nextTrack, false);
+      if (nextTrack) playTrackRef.current(nextTrack, false);
     };
     audio.addEventListener("play", onPlay);
     audio.addEventListener("pause", onPause);
