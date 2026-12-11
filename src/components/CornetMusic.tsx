@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import {
   AudioLines, Disc3, Heart, Library, ListMusic, Music2, Pause, Play,
-  Plus, Search, SkipBack, SkipForward, Trash2, Volume2, Upload, FolderOpen, ListPlus, X, GripVertical,
+  Plus, Search, SkipBack, SkipForward, Trash2, Volume2, Upload, ListPlus, X, GripVertical, Maximize2, Shuffle, Repeat, Repeat1,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,8 @@ import { searchYouTubeMusic } from "@/lib/music/youtube-music";
 import { loadYouTubeIframeApi, type YouTubePlayer } from "@/lib/music/youtube-iframe";
 import type { MusicSection, MusicTrack } from "@/lib/music/types";
 import { selectPlaylistTracks, useMusicLibraryStore } from "@/store/music-library";
+import { fetchLyrics, type LyricsResult } from "@/lib/music/lyrics";
+import { extractArtworkPalette } from "@/lib/music/artwork-palette";
 import "./cornet-music-v2.css";
 
 const fallbackThumb = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
@@ -52,6 +54,14 @@ export function CornetMusic() {
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(75);
   const [expanded, setExpanded] = useState(false);
+  const [lyrics, setLyrics] = useState<LyricsResult | null>(null);
+  const [lyricsLoading, setLyricsLoading] = useState(false);
+  const [lyricsError, setLyricsError] = useState("");
+  const [accentColor, setAccentColor] = useState("rgb(240, 68, 56)");
+  const [shuffle, setShuffle] = useState(false);
+  const [repeatMode, setRepeatMode] = useState<"off" | "all" | "one">("off");
+  const [sleepMinutes, setSleepMinutes] = useState(0);
+  const [crossfadeSeconds, setCrossfadeSeconds] = useState(0);
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const youtubeMountRef = useRef<HTMLDivElement | null>(null);
@@ -61,10 +71,17 @@ export function CornetMusic() {
   const volumeRef = useRef(volume);
   volumeRef.current = volume;
   const isYoutubeCurrent = Boolean(current && current.source !== "local");
+  const artworkSrc = current ? (current.thumbnail || (current.source !== "local" ? fallbackThumb(current.videoId) : "")) : "";
+  const activeLyricIndex = useMemo(() => lyrics?.synced ? lyrics.lines.reduce((active, line, index) => line.time !== null && line.time <= elapsed ? index : active, -1) : -1, [lyrics, elapsed]);
   const objectUrlsRef = useRef<Map<string, string>>(new Map());
   const queueRef = useRef(queue);
   const currentRef = useRef(current);
   const playTrackRef = useRef<(track: MusicTrack, addHistory?: boolean) => void>(() => undefined);
+  const advanceRef = useRef<() => void>(() => undefined);
+  const crossfadeRef = useRef<() => void>(() => undefined);
+  const crossfadeTimerRef = useRef<number | null>(null);
+  const crossfadeAudioRef = useRef<HTMLAudioElement | null>(null);
+  const crossfadeStartedRef = useRef<string | null>(null);
   queueRef.current = queue;
   currentRef.current = current;
 
@@ -92,14 +109,12 @@ export function CornetMusic() {
     audioRef.current = audio;
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
-    const onTime = () => setElapsed(audio.currentTime || 0);
+    const onTime = () => { setElapsed(audio.currentTime || 0); crossfadeRef.current(); };
     const onMetadata = () => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
     const onEnded = () => {
       setPlaying(false);
-      const list = queueRef.current;
-      const index = list.findIndex((track) => track.videoId === currentRef.current?.videoId);
-      const nextTrack = list[index + 1];
-      if (nextTrack) playTrackRef.current(nextTrack, false);
+      if (crossfadeStartedRef.current) return;
+      advanceRef.current();
     };
     audio.addEventListener("play", onPlay);
     audio.addEventListener("pause", onPause);
@@ -107,7 +122,9 @@ export function CornetMusic() {
     audio.addEventListener("loadedmetadata", onMetadata);
     audio.addEventListener("ended", onEnded);
     return () => {
-      audio.pause(); audio.removeAttribute("src"); audio.load();
+      audio.pause(); audioRef.current?.pause(); crossfadeAudioRef.current?.pause();
+      if (crossfadeTimerRef.current !== null) window.clearInterval(crossfadeTimerRef.current);
+      audio.removeAttribute("src"); audio.load();
       audio.removeEventListener("play", onPlay); audio.removeEventListener("pause", onPause);
       audio.removeEventListener("timeupdate", onTime); audio.removeEventListener("loadedmetadata", onMetadata);
       audio.removeEventListener("ended", onEnded);
@@ -116,7 +133,41 @@ export function CornetMusic() {
     };
   }, []);
 
-  useEffect(() => { if (audioRef.current) audioRef.current.volume = volume / 100; }, [volume]);
+  useEffect(() => { if (audioRef.current) audioRef.current.volume = volume / 100; if (crossfadeAudioRef.current) crossfadeAudioRef.current.volume = volume / 100; }, [volume]);
+
+  useEffect(() => {
+    if (!current) {
+      setLyrics(null);
+      setLyricsError("");
+      setLyricsLoading(false);
+      setAccentColor("rgb(240, 68, 56)");
+      return;
+    }
+    const controller = new AbortController();
+    setLyrics(null);
+    setLyricsError("");
+    setLyricsLoading(true);
+    void fetchLyrics(current, controller.signal).then((result) => {
+      if (!controller.signal.aborted) setLyrics(result);
+    }).catch((cause) => {
+      if (!controller.signal.aborted) setLyricsError(cause instanceof Error ? cause.message : "No se pudieron cargar las letras.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setLyricsLoading(false);
+    });
+    return () => controller.abort();
+  }, [current?.videoId, current?.title, current?.artist, current?.album, current?.duration]);
+
+  useEffect(() => {
+    if (!artworkSrc) {
+      setAccentColor("rgb(240, 68, 56)");
+      return;
+    }
+    let active = true;
+    void extractArtworkPalette(artworkSrc).then((color) => {
+      if (active && color) setAccentColor(color);
+    });
+    return () => { active = false; };
+  }, [artworkSrc]);
 
   // Keep one visible IFrame instance for the current YouTube session.
   // Switching tracks uses loadVideoById so the API does not replace a detached React node.
@@ -164,11 +215,7 @@ export function CornetMusic() {
               setDuration(target.getDuration() || 0);
               addHistory(activeTrack);
             }
-            if (data === 0) {
-              const list = queueRef.current;
-              const index = list.findIndex((track) => track.videoId === activeTrack?.videoId);
-              if (list[index + 1]) playTrackRef.current(list[index + 1], false);
-            }
+            if (data === 0) advanceRef.current();
           },
           onError: () => setError("YouTube no pudo reproducir este vídeo. Puede estar restringido o no disponible."),
         },
@@ -207,8 +254,12 @@ export function CornetMusic() {
 
   const playTrack = (track: MusicTrack, recordHistory = true) => {
     setError("");
+    if (crossfadeTimerRef.current !== null) window.clearInterval(crossfadeTimerRef.current);
+    if (crossfadeAudioRef.current) { crossfadeAudioRef.current.pause(); crossfadeAudioRef.current = null; }
+    crossfadeStartedRef.current = null;
     setCurrent(track); setElapsed(0); setDuration(0); setExpanded(false);
     const audio = audioRef.current;
+    if (audio) audio.volume = volumeRef.current / 100;
     if (track.source === "local" && track.audioUrl) {
       youtubePlayerRef.current?.pauseVideo();
       if (audio) { audio.src = track.audioUrl; void audio.play().catch(() => setError("El navegador no pudo reproducir este archivo.")); }
@@ -222,6 +273,83 @@ export function CornetMusic() {
     if (recordHistory && track.source === "local") addHistory(track);
   };
   playTrackRef.current = playTrack;
+
+  const getNextTrack = () => {
+    const list = queueRef.current;
+    if (!list.length) return null;
+    const index = list.findIndex((track) => track.videoId === currentRef.current?.videoId);
+    if (shuffle && list.length > 1) {
+      const candidates = list.filter((track) => track.videoId !== currentRef.current?.videoId);
+      return candidates[Math.floor(Math.random() * candidates.length)] ?? null;
+    }
+    if (index >= 0 && index < list.length - 1) return list[index + 1];
+    return repeatMode === "all" ? list[0] : null;
+  };
+
+  const advance = () => {
+    if (repeatMode === "one" && currentRef.current) {
+      const track = currentRef.current;
+      if (track.source === "local" && audioRef.current) {
+        audioRef.current.currentTime = 0;
+        void audioRef.current.play().catch(() => setError("No se pudo repetir la canción."));
+      } else {
+        youtubePlayerRef.current?.seekTo(0, true);
+        youtubePlayerRef.current?.playVideo();
+      }
+      return;
+    }
+    const following = getNextTrack();
+    if (following) playTrackRef.current(following, false);
+    else setPlaying(false);
+  };
+  advanceRef.current = advance;
+
+  crossfadeRef.current = () => {
+    const active = currentRef.current;
+    const outgoing = audioRef.current;
+    if (!crossfadeSeconds || !active || active.source !== "local" || !outgoing || !duration) return;
+    if (duration - outgoing.currentTime > crossfadeSeconds || crossfadeStartedRef.current === active.videoId) return;
+    const incomingTrack = getNextTrack();
+    if (!incomingTrack || incomingTrack.source !== "local" || !incomingTrack.audioUrl) return;
+    crossfadeStartedRef.current = active.videoId;
+    const incoming = new Audio(incomingTrack.audioUrl);
+    incoming.preload = "auto";
+    incoming.volume = 0;
+    incoming.onplay = () => setPlaying(true);
+    incoming.onpause = () => setPlaying(false);
+    incoming.ontimeupdate = () => { setElapsed(incoming.currentTime || 0); crossfadeRef.current(); };
+    incoming.onloadedmetadata = () => setDuration(Number.isFinite(incoming.duration) ? incoming.duration : 0);
+    incoming.onended = () => advanceRef.current();
+    crossfadeAudioRef.current = incoming;
+    void incoming.play().then(() => {
+      setCurrent(incomingTrack);
+      currentRef.current = incomingTrack;
+      setElapsed(0);
+      setDuration(Number.isFinite(incoming.duration) ? incoming.duration : 0);
+      addHistory(incomingTrack);
+      const started = performance.now();
+      const fadeMs = crossfadeSeconds * 1000;
+      if (crossfadeTimerRef.current !== null) window.clearInterval(crossfadeTimerRef.current);
+      crossfadeTimerRef.current = window.setInterval(() => {
+        const progress = Math.min(1, (performance.now() - started) / fadeMs);
+        outgoing.volume = Math.max(0, (volumeRef.current / 100) * (1 - progress));
+        incoming.volume = Math.min(1, (volumeRef.current / 100) * progress);
+        if (progress >= 1) {
+          if (crossfadeTimerRef.current !== null) window.clearInterval(crossfadeTimerRef.current);
+          crossfadeTimerRef.current = null;
+          outgoing.pause();
+          outgoing.removeAttribute("src");
+          outgoing.load();
+          audioRef.current = incoming;
+          crossfadeAudioRef.current = null;
+        }
+      }, 40);
+    }).catch(() => {
+      crossfadeAudioRef.current = null;
+      crossfadeStartedRef.current = null;
+      playTrackRef.current(incomingTrack, false);
+    });
+  };
 
   const importAudioFiles = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -277,14 +405,13 @@ export function CornetMusic() {
   };
   const toggleFavorite = (track: MusicTrack) => toggleFavoriteInStore(track);
   const next = () => {
-    if (!current) return;
-    const list = queueRef.current;
-    const index = list.findIndex((track) => track.videoId === current.videoId);
-    if (list[index + 1]) playTrack(list[index + 1]);
+    const following = getNextTrack();
+    if (following) playTrack(following);
   };
   const previous = () => {
     if (!current) return;
-    if (elapsed > 3) { if (current.source === "local" && audioRef.current) audioRef.current.currentTime = 0; else youtubePlayerRef.current?.seekTo(0, true); return; }
+    const position = current.source === "local" ? (audioRef.current?.currentTime ?? elapsed) : (youtubePlayerRef.current?.getCurrentTime() ?? elapsed);
+    if (position > 3) { if (current.source === "local" && audioRef.current) audioRef.current.currentTime = 0; else youtubePlayerRef.current?.seekTo(0, true); return; }
     const index = queue.findIndex((track) => track.videoId === current.videoId);
     if (index > 0) playTrack(queue[index - 1]);
   };
@@ -308,6 +435,102 @@ export function CornetMusic() {
     setActivePlaylistId(id);
     setSection("library");
   };
+  useEffect(() => {
+    if (!sleepMinutes) return;
+    const timer = window.setTimeout(() => {
+      if (currentRef.current?.source === "local") { audioRef.current?.pause(); crossfadeAudioRef.current?.pause(); }
+      else youtubePlayerRef.current?.pauseVideo();
+      setPlaying(false);
+      setSleepMinutes(0);
+    }, sleepMinutes * 60_000);
+    return () => window.clearTimeout(timer);
+  }, [sleepMinutes]);
+
+  const seekTo = (time: number) => {
+    const target = Math.max(0, Math.min(duration || time, time));
+    if (currentRef.current?.source === "local" && audioRef.current) audioRef.current.currentTime = target;
+    else youtubePlayerRef.current?.seekTo(target, true);
+    setElapsed(target);
+  };
+  const seekBy = (delta: number) => {
+    const base = currentRef.current?.source === "local" ? (audioRef.current?.currentTime ?? elapsed) : (youtubePlayerRef.current?.getCurrentTime() ?? elapsed);
+    seekTo(base + delta);
+  };
+
+  useEffect(() => {
+    if (!current || !("mediaSession" in navigator)) return;
+    const session = navigator.mediaSession;
+    session.metadata = new MediaMetadata({
+      title: current.title,
+      artist: current.artist,
+      album: current.album || "Cornet Music",
+      artwork: artworkSrc ? [{ src: artworkSrc, sizes: "512x512", type: "image/jpeg" }] : [],
+    });
+    const play = () => {
+      if (currentRef.current?.source === "local") { void audioRef.current?.play(); if (crossfadeAudioRef.current) void crossfadeAudioRef.current.play(); }
+      else youtubePlayerRef.current?.playVideo();
+    };
+    const pause = () => {
+      if (currentRef.current?.source === "local") { audioRef.current?.pause(); crossfadeAudioRef.current?.pause(); }
+      else youtubePlayerRef.current?.pauseVideo();
+    };
+    const handlers: Array<[MediaSessionAction, MediaSessionActionHandler | null]> = [
+      ["play", play],
+      ["pause", pause],
+      ["previoustrack", previous],
+      ["nexttrack", next],
+      ["seekbackward", (details) => seekBy(-(details.seekOffset ?? 10))],
+      ["seekforward", (details) => seekBy(details.seekOffset ?? 10)],
+      ["seekto", (details) => { if (details.seekTime !== undefined) seekTo(details.seekTime); }],
+    ];
+    handlers.forEach(([action, handler]) => {
+      try { session.setActionHandler(action, handler); } catch { /* unsupported action */ }
+    });
+    return () => handlers.forEach(([action]) => {
+      try { session.setActionHandler(action, null); } catch { /* unsupported action */ }
+    });
+  }, [current?.videoId, artworkSrc, shuffle, repeatMode, duration]);
+
+  useEffect(() => {
+    if (!("mediaSession" in navigator) || !duration || !current) return;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration,
+        playbackRate: 1,
+        position: Math.min(elapsed, duration),
+      });
+    } catch { /* browser support varies */ }
+  }, [elapsed, duration, current?.videoId]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A"].includes(target.tagName))) return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.code === "Space") {
+        event.preventDefault();
+        if (!currentRef.current) return;
+        if (currentRef.current.source === "local") {
+          if (playing) { audioRef.current?.pause(); crossfadeAudioRef.current?.pause(); }
+          else { void audioRef.current?.play().catch(() => setError("No se pudo reanudar el audio.")); if (crossfadeAudioRef.current) void crossfadeAudioRef.current.play(); }
+        } else if (playing) youtubePlayerRef.current?.pauseVideo();
+        else youtubePlayerRef.current?.playVideo();
+      } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        event.preventDefault();
+        seekBy(event.key === "ArrowRight" ? 5 : -5);
+      } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        event.preventDefault();
+        setVolume((value) => Math.max(0, Math.min(100, value + (event.key === "ArrowUp" ? 5 : -5))));
+      } else if (event.key.toLowerCase() === "n") next();
+      else if (event.key.toLowerCase() === "p") previous();
+      else if (event.key.toLowerCase() === "s") setShuffle((value) => !value);
+      else if (event.key.toLowerCase() === "r") setRepeatMode((value) => value === "off" ? "all" : value === "all" ? "one" : "off");
+      else if (event.key.toLowerCase() === "f" && currentRef.current) setExpanded((value) => !value);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [playing, elapsed, duration]);
+
   const playlistTracks = useMemo(() => new Map(playlists.map((playlist) => [playlist.id,
     selectPlaylistTracks(playlist, { ...catalog, ...Object.fromEntries(localTracks.map((track) => [track.videoId, track])) }),
   ])), [playlists, catalog, localTracks]);
@@ -329,7 +552,7 @@ export function CornetMusic() {
   );
 
   return <AppShell studio>
-    <div className="cmv-app">
+    <div className="cmv-app" style={{ "--cmv-accent": accentColor } as CSSProperties}>
       <aside className="cmv-sidebar">
         <div className="cmv-brand"><span><AudioLines size={20}/></span><div><b>Cornet Music</b><small>Tu espacio musical</small></div></div>
         <nav>
@@ -362,11 +585,26 @@ export function CornetMusic() {
           <div className="cmv-privacy"><span>PRIVACIDAD</span><p>Favoritos, playlists e historial se guardan en el navegador. Los archivos de audio se conservan en IndexedDB de este dispositivo y no se suben a Cornet ni a Supabase.</p><Button variant="outline" onClick={() => { if (confirm("¿Borrar toda tu biblioteca musical local, incluidos los archivos importados?")) { musicStorage.clear(); clearLibrary(); void localAudioStorage.clear().then(() => { objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url)); objectUrlsRef.current.clear(); audioRef.current?.pause(); if (audioRef.current) { audioRef.current.removeAttribute("src"); audioRef.current.load(); } setLocalTracks([]); setCurrent(null); setPlaying(false); }).catch((cause) => setError(cause instanceof Error ? cause.message : "No se pudo borrar el audio local."));  } }}><Trash2 size={15}/> Borrar biblioteca local</Button></div>
         </div>}
       </main>
-      {current && current.source !== "local" && <div className="cmv-youtube-stage" aria-label="Reproductor de vídeo de YouTube"><div ref={youtubeMountRef}/>{!youtubeReady && <span>Cargando reproductor de YouTube…</span>}</div>}
+      {current && current.source !== "local" && <div className={`cmv-youtube-stage ${expanded ? "is-now-playing" : ""}`} aria-label="Reproductor de vídeo de YouTube"><div ref={youtubeMountRef}/>{!youtubeReady && <span>Cargando reproductor de YouTube…</span>}</div>}
+      {expanded && current && <section className="cmv-now-playing" aria-label="Ahora suena" style={{ "--cmv-accent": accentColor } as CSSProperties}>
+        <button className="cmv-now-playing-close" onClick={() => setExpanded(false)} aria-label="Cerrar pantalla de reproducción"><X size={22}/></button>
+        <div className="cmv-now-playing-art">
+          {artworkSrc ? <img src={artworkSrc} alt={`Carátula de ${current.title}`}/> : <span><Music2 size={72}/></span>}
+          <small>REPRODUCIENDO EN CORNET MUSIC</small>
+          <h1>{current.title}</h1>
+          <p>{current.artist}{current.album ? ` · ${current.album}` : ""}</p>
+        </div>
+        <div className="cmv-now-playing-lyrics">
+          <header><div><span>LETRAS</span><small>{lyrics?.synced ? "Sincronizadas" : lyrics ? "Letra" : "LRCLIB"}</small></div><a href="https://lrclib.net/" target="_blank" rel="noreferrer">LRCLIB ↗</a></header>
+          {lyricsLoading ? <div className="cmv-lyrics-state">Buscando letras…</div> : lyricsError ? <div className="cmv-lyrics-state">No se pudieron cargar las letras. Comprueba tu conexión.</div> : lyrics?.lines.length ? <div className="cmv-lyrics-lines">
+            {lyrics.lines.map((line, index) => <p key={`${line.time ?? "plain"}-${index}`} className={index === activeLyricIndex ? "is-active" : ""}>{line.text}</p>)}
+          </div> : <div className="cmv-lyrics-state">No encontramos letras para esta canción.</div>}
+        </div>
+      </section>}
       {current && <div className={`cmv-player ${expanded ? "expanded" : ""}`}>
-        <div className="cmv-now" onClick={() => setExpanded(!expanded)}>{current.thumbnail || current.source !== "local" ? <img src={current.thumbnail || fallbackThumb(current.videoId)} alt=""/> : <span className="cmv-now-placeholder"><Music2 size={22}/></span>}<span><b>{current.title}</b><small>{current.artist}</small></span></div>
-        <div className="cmv-controls"><div><button onClick={previous} aria-label="Anterior"><SkipBack/></button><button className="cmv-play" onClick={() => { if (current.source === "local") { const audio = audioRef.current; if (!audio) return; if (playing) audio.pause(); else void audio.play().catch(() => setError("No se pudo reanudar el audio.")); } else if (playing) youtubePlayerRef.current?.pauseVideo(); else youtubePlayerRef.current?.playVideo(); }} aria-label={playing ? "Pausar" : "Reproducir"}>{playing ? <Pause/> : <Play/>}</button><button onClick={next} aria-label="Siguiente"><SkipForward/></button></div><input aria-label="Progreso" type="range" min="0" max={Math.max(duration, 1)} value={Math.min(elapsed, duration || 1)} onChange={(event) => { const time = Number(event.target.value); if (current.source === "local" && audioRef.current) audioRef.current.currentTime = time; else youtubePlayerRef.current?.seekTo(time, true); }}/><small>{formatTime(elapsed)} / {formatTime(duration)}</small></div>
-        <div className="cmv-volume"><Volume2/><input aria-label="Volumen" type="range" min="0" max="100" value={volume} onChange={(event) => setVolume(Number(event.target.value))}/><button onClick={() => toggleFavorite(current)}><Heart/></button><button onClick={() => setExpanded(!expanded)}><FolderOpen/></button></div>
+        <div className="cmv-now" onClick={() => setExpanded(true)}>{current.thumbnail || current.source !== "local" ? <img src={current.thumbnail || fallbackThumb(current.videoId)} alt=""/> : <span className="cmv-now-placeholder"><Music2 size={22}/></span>}<span><b>{current.title}</b><small>{current.artist}</small></span></div>
+        <div className="cmv-controls"><div><button onClick={() => setShuffle((value) => !value)} className={shuffle ? "is-active" : ""} aria-label="Aleatorio" aria-pressed={shuffle}><Shuffle/></button><button onClick={previous} aria-label="Anterior"><SkipBack/></button><button className="cmv-play" onClick={() => { if (current.source === "local") { const audio = audioRef.current; if (!audio) return; if (playing) { audio.pause(); crossfadeAudioRef.current?.pause(); } else { void audio.play().catch(() => setError("No se pudo reanudar el audio.")); if (crossfadeAudioRef.current) void crossfadeAudioRef.current.play(); } } else if (playing) youtubePlayerRef.current?.pauseVideo(); else youtubePlayerRef.current?.playVideo(); }} aria-label={playing ? "Pausar" : "Reproducir"}>{playing ? <Pause/> : <Play/>}</button><button onClick={next} aria-label="Siguiente"><SkipForward/></button><button onClick={() => setRepeatMode((value) => value === "off" ? "all" : value === "all" ? "one" : "off")} className={repeatMode !== "off" ? "is-active" : ""} aria-label={repeatMode === "one" ? "Repetir canción" : repeatMode === "all" ? "Repetir cola" : "Repetición desactivada"} aria-pressed={repeatMode !== "off"}>{repeatMode === "one" ? <Repeat1/> : <Repeat/>}</button></div><input aria-label="Progreso" type="range" min="0" max={Math.max(duration, 1)} value={Math.min(elapsed, duration || 1)} onChange={(event) => { const time = Number(event.target.value); if (current.source === "local" && audioRef.current) audioRef.current.currentTime = time; else youtubePlayerRef.current?.seekTo(time, true); }}/><small>{formatTime(elapsed)} / {formatTime(duration)}</small></div>
+        <div className="cmv-volume"><Volume2/><input aria-label="Volumen" type="range" min="0" max="100" value={volume} onChange={(event) => setVolume(Number(event.target.value))}/><select aria-label="Temporizador de apagado" title="Temporizador de apagado" value={sleepMinutes} onChange={(event) => setSleepMinutes(Number(event.target.value))}><option value={0}>Sin temporizador</option><option value={15}>15 min</option><option value={30}>30 min</option><option value={45}>45 min</option><option value={60}>60 min</option><option value={90}>90 min</option></select><select aria-label="Crossfade de audio local" title="Crossfade (solo archivos locales)" value={crossfadeSeconds} onChange={(event) => setCrossfadeSeconds(Number(event.target.value))}><option value={0}>Sin crossfade</option><option value={2}>2 s</option><option value={4}>4 s</option><option value={6}>6 s</option><option value={8}>8 s</option></select><button onClick={() => toggleFavorite(current)}><Heart/></button><button onClick={() => setExpanded(true)} aria-label="Abrir pantalla Ahora suena"><Maximize2/></button></div>
       </div>}
       {current && current.source !== "local" && <div className="cmv-youtube-status">Reproducción mediante YouTube · {youtubeReady ? "Conectado" : "Conectando…"}</div>}
       {!current && <div className="cmv-player-placeholder"><Music2/><span>Selecciona una canción para empezar a escuchar</span></div>}
