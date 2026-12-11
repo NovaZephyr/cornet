@@ -220,7 +220,7 @@ export function CornetMusic() {
   const importAudioFiles = async (files: FileList | null) => {
     if (!files?.length) return;
     const accepted = Array.from(files).filter((file) =>
-      file.type.startsWith("audio/") || /\\.(mp3|m4a|aac|wav|flac|ogg|opus|weba|aiff)$/i.test(file.name),
+      file.type.startsWith("audio/") || /\.(mp3|m4a|aac|wav|flac|ogg|opus|weba|aiff)$/i.test(file.name),
     );
     if (!accepted.length) { setError("No se encontraron archivos de audio compatibles."); return; }
     setError("");
@@ -228,7 +228,7 @@ export function CornetMusic() {
     for (const file of accepted) {
       const track: MusicTrack = {
         id: crypto.randomUUID(), videoId: `local:${crypto.randomUUID()}`,
-        title: file.name.replace(/\\.[^.]+$/, ""), artist: "Archivo local",
+        title: file.name.replace(/\.[^.]+$/, ""), artist: "Archivo local",
         album: "Este dispositivo", duration: "", addedAt: Date.now(), source: "local",
       };
       try {
