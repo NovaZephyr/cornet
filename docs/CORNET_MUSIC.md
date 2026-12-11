@@ -8,6 +8,7 @@ Cornet Music is a browser-first music experience inspired by Beatbump's separati
 - `src/store/music-library.ts`: Zustand store for queue, favorites, playlists, history and track metadata, persisted in localStorage.
 - `src/lib/music/lyrics.ts`: LRCLIB client with synchronized LRC parsing and plain-lyrics fallback.
 - `src/lib/music/artwork-palette.ts`: extracts an accent color from the current cover when browser canvas access is allowed.
+- Media Session, keyboard shortcuts, shuffle/repeat, sleep timer and local-file crossfade are implemented in the Cornet Music player component.
 - `src/lib/music/youtube-iframe.ts`: singleton loader and typed wrapper for the official YouTube IFrame Player API.
 - `src/lib/music/youtube-music.ts`: typed client for the Cornet Music Search Worker; its URL can be overridden with `VITE_CORNET_MUSIC_SEARCH_URL`.
 - `src/lib/music/storage.ts`: legacy localStorage migration helpers plus IndexedDB blob storage for imported audio files.
@@ -34,6 +35,14 @@ Favorites, playlists, queue, listening history and track metadata are persisted 
 
 Imported local files play through the browser's native `HTMLAudioElement`, independently of YouTube's player. The user selects files from their device; Cornet stores their blobs locally in IndexedDB and does not upload or rehost them. YouTube Music search remains discovery-only: search results do not provide direct audio streams. Playback of local files remains subject to browser codec support and autoplay policies.
 
+## Playback controls
+
+- Media Session publishes the current track metadata and position to supported browsers and operating-system media controls. Play, pause, previous/next and seek actions are registered where available.
+- Keyboard shortcuts: `Space` play/pause, `←` / `→` seek 5 seconds, `↑` / `↓` volume, `N` next, `P` previous, `S` shuffle, `R` cycle repeat modes, and `F` open/close Now Playing. Shortcuts are ignored while typing in inputs, textareas or selects.
+- Shuffle selects a random different item from the current queue. Repeat cycles between off, repeat queue and repeat one.
+- Sleep timer pauses playback after 15, 30, 45, 60 or 90 minutes. Selecting “Sin temporizador” cancels it.
+- Crossfade supports local audio files only, with 2–8 second overlap. It uses two browser audio elements and is intentionally not applied to YouTube: the official single IFrame player cannot overlap two videos.
+
 ## Operational checks
 
 1. Open the Worker `/health` URL and confirm it returns JSON with `ok: true`.
@@ -46,6 +55,8 @@ Imported local files play through the browser's native `HTMLAudioElement`, indep
 5. Remove one imported file and confirm it disappears after reloading.
 6. Clear the local music library and confirm both localStorage metadata and IndexedDB audio blobs are removed.
 7. Open Now Playing and confirm the artwork palette updates, the YouTube surface remains visible, and the LRCLIB state is either synchronized, plain, or a clear no-match message.
-8. If upstream search breaks, update only the Worker provider adapter; keep the browser contract stable.
+8. Test shuffle, all three repeat modes, Media Session actions, keyboard shortcuts and sleep timer.
+9. Import two local tracks, enable a 2–8 second crossfade, and confirm the incoming track fades in while the outgoing track fades out. Confirm YouTube playback does not claim to crossfade.
+10. If upstream search breaks, update only the Worker provider adapter; keep the browser contract stable.
 
 No music library data or listening history should be added to Supabase.
