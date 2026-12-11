@@ -259,7 +259,7 @@ export function CornetMusic() {
       }
       setLocalTracks((items) => items.filter((item) => item.videoId !== track.videoId));
       removeTrackReferences(track.videoId);
-      setQueue((items) => items.filter((item) => item.videoId !== track.videoId));
+
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "No se pudo eliminar el archivo local.");
     }
