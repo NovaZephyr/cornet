@@ -16,6 +16,14 @@ Cornet Music is a browser-first music experience inspired by Beatbump's separati
 - `src/components/cornet-music-v2.css`: responsive Cornet Studio presentation.
 - `workers/music-search/src/index.js`: Cloudflare Worker that calls the unofficial YouTube Music Innertube search endpoint.
 
+## Experience and accessibility
+
+The Music screen includes dedicated loading placeholders for the local library and search results, clearer empty states for the local collection, favorites, playlists, queue and history, and contextual search retry when the search service or network fails. Search submissions are guarded against duplicate in-flight requests and stale responses. Local library restoration reports a recoverable message if browser storage cannot be read.
+
+The /music presentation includes compact layouts for mobile and tablet, safe-area-aware player/video positioning, horizontally scrollable section navigation, responsive Now Playing and lyrics, visible keyboard focus, larger touch targets, and reduced-motion handling. These styles are scoped to the Cornet Music component and do not intentionally change the global Cornet shell.
+
+Manual browser validation is still required for narrow viewport layouts, keyboard/screen-reader behavior, media controls and real playback. The repository currently has no dedicated test script for this component.
+
 ## Search service
 
 The Worker is deployed as `cornet-music-search-v2` at:

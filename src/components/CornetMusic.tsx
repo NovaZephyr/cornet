@@ -46,9 +46,12 @@ export function CornetMusic() {
   const clearHistory = useMusicLibraryStore((state) => state.clearHistory);
   const clearLibrary = useMusicLibraryStore((state) => state.clearLibrary);
   const [localTracks, setLocalTracks] = useState<MusicTrack[]>([]);
+  const [localLibraryLoading, setLocalLibraryLoading] = useState(true);
+  const [importingAudio, setImportingAudio] = useState(false);
   const [current, setCurrent] = useState<MusicTrack | null>(null);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
+  const searchRequestRef = useRef(0);
   const [error, setError] = useState("");
   const [elapsed, setElapsed] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -88,6 +91,7 @@ export function CornetMusic() {
   useEffect(() => {
 
     let cancelled = false;
+    setLocalLibraryLoading(true);
     void localAudioStorage.list().then((records) => {
       if (cancelled) return;
       const restored = records.map(({ track, blob }) => {
@@ -97,8 +101,10 @@ export function CornetMusic() {
       });
       setLocalTracks(restored);
       restoreLocalTracks(restored);
-    }).catch((cause) => {
-      if (!cancelled) setError(cause instanceof Error ? cause.message : "No se pudo restaurar tu biblioteca local.");
+    }).catch(() => {
+      if (!cancelled) setError("No se pudo cargar tu biblioteca local. Comprueba el almacenamiento del navegador y vuelve a intentarlo.");
+    }).finally(() => {
+      if (!cancelled) setLocalLibraryLoading(false);
     });
     return () => { cancelled = true; };
   }, [restoreLocalTracks]);
@@ -358,6 +364,7 @@ export function CornetMusic() {
     );
     if (!accepted.length) { setError("No se encontraron archivos de audio compatibles."); return; }
     setError("");
+    setImportingAudio(true);
     const imported: MusicTrack[] = [];
     for (const file of accepted) {
       const track: MusicTrack = {
@@ -378,6 +385,7 @@ export function CornetMusic() {
       setLocalTracks((items) => [...imported, ...items]);
       playFromList(imported[0], [...imported, ...localTracks]);
     }
+    setImportingAudio(false);
   };
 
   const removeLocalTrack = async (track: MusicTrack) => {
@@ -417,16 +425,28 @@ export function CornetMusic() {
   };
   const submitSearch = async (event: FormEvent) => {
     event.preventDefault();
-    if (!query.trim()) return;
-    setSection("search"); setLoading(true); setError(""); setResults([]);
+    const normalized = query.trim();
+    if (!normalized || loading) return;
+    const requestId = ++searchRequestRef.current;
+    setSection("search");
+    setLoading(true);
+    setError("");
+    setResults([]);
     try {
-      const found = await searchYouTubeMusic(query.trim());
+      const found = await searchYouTubeMusic(normalized);
+      if (requestId !== searchRequestRef.current) return;
       setResults(found);
       rememberTracks(found);
-      if (!found.length) setError("No encontramos canciones. También puedes buscar directamente en YouTube Music.");
+      if (!found.length) setError("No encontramos canciones con esa búsqueda. Prueba con otro título o artista.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo completar la búsqueda.");
-    } finally { setLoading(false); }
+      if (requestId !== searchRequestRef.current) return;
+      const message = cause instanceof TypeError
+        ? "No pudimos conectar con el servicio de búsqueda. Comprueba tu conexión e inténtalo de nuevo."
+        : cause instanceof Error ? cause.message : "No se pudo completar la búsqueda. Inténtalo de nuevo.";
+      setError(message);
+    } finally {
+      if (requestId === searchRequestRef.current) setLoading(false);
+    }
   };
   const createPlaylist = () => {
     const name = window.prompt("Nombre de la playlist");
@@ -566,19 +586,19 @@ export function CornetMusic() {
       <main className="cmv-main">
         <header className="cmv-header">
           <div><span className="cmv-eyebrow">C O R N E T&nbsp; / &nbsp;M U S I C</span><h1>{section === "home" ? "Tu música, a tu manera." : section === "search" ? "Explorar música" : section === "queue" ? "Tu cola de reproducción" : "Tu biblioteca"}</h1></div>
-          <form onSubmit={submitSearch}><Search size={18}/><Input id="cmv-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Canciones, artistas, álbumes…" /><Button type="submit" disabled={loading}>{loading ? "Buscando…" : "Buscar"}</Button></form>
+          <form id="cmv-search-form" onSubmit={submitSearch}><Search size={18}/><Input id="cmv-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Canciones, artistas, álbumes…" /><Button type="submit" disabled={loading}>{loading ? "Buscando…" : "Buscar"}</Button></form>
         </header>
-        {error && <div className="cmv-error" role="status">{error} <a href={`https://music.youtube.com/search?q=${encodeURIComponent(query)}`} target="_blank" rel="noreferrer">Abrir YouTube Music ↗</a></div>}
+        {error && <div className="cmv-error" role="alert"><span>{error}</span>{section === "search" && <button type="button" onClick={() => document.getElementById("cmv-search-form")?.requestSubmit()} disabled={loading}>Reintentar</button>} <a href={`https://music.youtube.com/search?q=${encodeURIComponent(query)}`} target="_blank" rel="noreferrer">Abrir YouTube Music ↗</a></div>}
         {section === "home" && <div className="cmv-content">
           <section className="cmv-hero"><div><span>HECHO PARA ESCUCHAR</span><h2>Todo lo que te gusta.<br/><i>En un solo lugar.</i></h2><p>Busca música, crea tu colección y sigue escuchando.</p></div><div className="cmv-hero-art"><AudioLines size={86}/><Disc3 size={48}/></div></section>
-          <section className="cmv-section"><div className="cmv-section-head"><div><span>AUDIO INDEPENDIENTE</span><h2>Archivos de este dispositivo</h2></div><label className="cmv-upload-button"><Upload size={15}/> Importar audio<input type="file" accept="audio/*,.flac,.opus,.aiff" multiple onChange={(event) => { importAudioFiles(event.target.files); event.currentTarget.value = ""; }}/></label></div>{localTracks.length ? <TrackRows items={localTracks}/> : <div className="cmv-empty">Importa MP3, FLAC, WAV, M4A u OGG. Los archivos no se suben a Cornet.</div>}</section>
+          <section className="cmv-section"><div className="cmv-section-head"><div><span>AUDIO INDEPENDIENTE</span><h2>Archivos de este dispositivo</h2></div><label className="cmv-upload-button"><Upload size={15}/> {importingAudio ? "Importando…" : "Importar audio"}<input type="file" disabled={importingAudio} accept="audio/*,.flac,.opus,.aiff" multiple onChange={(event) => { importAudioFiles(event.target.files); event.currentTarget.value = ""; }}/></label></div>{localLibraryLoading ? <div className="cmv-skeleton-list" aria-label="Cargando biblioteca">{Array.from({ length: 3 }, (_, index) => <div className="cmv-skeleton-track" key={index}><span/><i/><b/><em/></div>)}</div> : localTracks.length ? <TrackRows items={localTracks}/> : <div className="cmv-empty">Tu biblioteca local está vacía. Importa MP3, FLAC, WAV, M4A u OGG para escuchar archivos de este dispositivo.</div>}</section>
           <section className="cmv-section"><div className="cmv-section-head"><div><span>VUELVE A ESCUCHAR</span><h2>Reproducciones recientes</h2></div><button onClick={() => setSection("library")}>Ver biblioteca ↗</button></div>{history.length ? <TrackRows items={history.slice(0, 8)}/> : <div className="cmv-empty">Tu historial aparecerá aquí cuando reproduzcas música.</div>}</section>
           <section className="cmv-section"><div className="cmv-section-head"><div><span>GUARDADO EN ESTE DISPOSITIVO</span><h2>Tus favoritos</h2></div><button onClick={() => setSection("library")}>Ver todo ↗</button></div>{favorites.length ? <TrackRows items={favorites.slice(0, 6)}/> : <div className="cmv-empty">Guarda canciones con el corazón para encontrarlas aquí.</div>}</section>
         </div>}
         {section === "queue" && <div className="cmv-content"><section className="cmv-section"><div className="cmv-section-head"><div><span>REPRODUCCIÓN</span><h2>Tu cola</h2></div><button onClick={() => setQueue([])}>Vaciar cola</button></div>{queue.length ? <><p className="cmv-queue-hint"><GripVertical size={14}/> Arrastra las canciones para cambiar el orden. Pulsa una canción para reproducirla.</p><TrackRows items={queue} queueMode/></> : <div className="cmv-empty">Tu cola está vacía. Añade canciones desde los resultados o tu biblioteca.</div>}</section></div>}
-        {section === "search" && <div className="cmv-content"><section className="cmv-section"><div className="cmv-section-head"><div><span>RESULTADOS</span><h2>{query ? `Resultados para “${query}”` : "Busca algo para escuchar"}</h2></div></div>{loading ? <div className="cmv-empty">Buscando en YouTube Music…</div> : results.length ? <TrackRows items={results}/> : !error && <div className="cmv-empty">Escribe una canción, artista o álbum en el buscador.</div>}</section></div>}
+        {section === "search" && <div className="cmv-content"><section className="cmv-section"><div className="cmv-section-head"><div><span>RESULTADOS</span><h2>{query ? `Resultados para “${query}”` : "Busca algo para escuchar"}</h2></div></div>{loading ? <div className="cmv-skeleton-list" aria-label="Cargando resultados" aria-live="polite">{Array.from({ length: 5 }, (_, index) => <div className="cmv-skeleton-track" key={index}><span/><i/><b/><em/></div>)}</div> : results.length ? <div aria-live="polite"><TrackRows items={results}/></div> : !error && <div className="cmv-empty">Escribe una canción, artista o álbum en el buscador.</div>}</section></div>}
         {section === "library" && <div className="cmv-content">
-          <section className="cmv-section"><div className="cmv-section-head"><div><span>ARCHIVOS IMPORTADOS</span><h2>Audio local</h2></div><label className="cmv-upload-button"><Upload size={15}/> Importar<input type="file" accept="audio/*,.flac,.opus,.aiff" multiple onChange={(event) => { importAudioFiles(event.target.files); event.currentTarget.value = ""; }}/></label></div>{localTracks.length ? <TrackRows items={localTracks}/> : <div className="cmv-empty">No has importado archivos en esta sesión.</div>}</section>
+          <section className="cmv-section"><div className="cmv-section-head"><div><span>ARCHIVOS IMPORTADOS</span><h2>Audio local</h2></div><label className="cmv-upload-button"><Upload size={15}/> {importingAudio ? "Importando…" : "Importar"}<input type="file" accept="audio/*,.flac,.opus,.aiff" multiple onChange={(event) => { importAudioFiles(event.target.files); event.currentTarget.value = ""; }}/></label></div>{localLibraryLoading ? <div className="cmv-skeleton-list" aria-label="Cargando biblioteca">{Array.from({ length: 3 }, (_, index) => <div className="cmv-skeleton-track" key={index}><span/><i/><b/><em/></div>)}</div> : localTracks.length ? <TrackRows items={localTracks}/> : <div className="cmv-empty">Todavía no has importado audio. Usa «Importar» para añadir archivos desde tu dispositivo.</div>}</section>
           <section className="cmv-section"><div className="cmv-section-head"><div><span>COLECCIÓN</span><h2>Favoritos</h2></div></div>{favorites.length ? <TrackRows items={favorites}/> : <div className="cmv-empty">Todavía no tienes favoritos.</div>}</section>
           <section className="cmv-section"><div className="cmv-section-head"><div><span>PLAYLISTS</span><h2>Tus playlists</h2></div><Button onClick={createPlaylist}><Plus size={15}/> Crear playlist</Button></div>{playlists.length ? playlists.map((playlist) => <div className={`cmv-playlist ${activePlaylistId === playlist.id ? "is-selected" : ""}`} key={playlist.id}><button className="cmv-playlist-open" onClick={() => setActivePlaylistId(activePlaylistId === playlist.id ? null : playlist.id)}><ListMusic/><span><b>{playlist.name}</b><small>{playlist.trackIds.length} canciones</small></span></button><Button variant="ghost" size="icon" onClick={() => { deletePlaylist(playlist.id); if (activePlaylistId === playlist.id) setActivePlaylistId(null); }}><Trash2 size={16}/></Button></div>) : <div className="cmv-empty">Crea playlists personales. Se guardan localmente.</div>}{activePlaylistId && playlists.some((playlist) => playlist.id === activePlaylistId) && <div className="cmv-playlist-detail"><div className="cmv-section-head"><div><span>LISTA SELECCIONADA</span><h2>{playlists.find((playlist) => playlist.id === activePlaylistId)?.name}</h2></div><button onClick={() => { if (current) addToPlaylist(activePlaylistId, current); else setError("Reproduce una canción primero para añadirla a esta playlist."); }}>+ Añadir canción actual</button></div>{(playlistTracks.get(activePlaylistId) || []).length ? <TrackRows items={playlistTracks.get(activePlaylistId) || []} playlistId={activePlaylistId}/> : <div className="cmv-empty">Esta playlist está vacía. Añade canciones desde la lista o desde el reproductor.</div>}</div>}</section>
           <section className="cmv-section"><div className="cmv-section-head"><div><span>ACTIVIDAD</span><h2>Historial</h2></div><button onClick={clearHistory}>Borrar historial</button></div>{history.length ? <TrackRows items={history}/> : <div className="cmv-empty">No hay reproducciones recientes.</div>}</section>
