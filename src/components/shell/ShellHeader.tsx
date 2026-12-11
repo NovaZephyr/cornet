@@ -74,7 +74,7 @@ export function ShellHeader({
           )}
         </div>
 
-        <ShellSearch historical={historicalSearch} cosmephant={cosmephant} centered={centeredSearch} />
+        <ShellSearch historical={historicalSearch} cosmephant={cosmephant} centered={centeredSearch} liquidGlass={liquidGlass} />
         {actions}
       </div>
 
