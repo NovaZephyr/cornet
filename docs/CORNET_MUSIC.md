@@ -4,9 +4,11 @@ Cornet Music is a browser-first music experience inspired by Beatbump's separati
 
 ## Current architecture
 
-- `src/components/CornetMusic.tsx`: Cornet Music interface, fixed controls, search results, local library and YouTube playback integration.\n- `src/lib/music/youtube-iframe.ts`: singleton loader and typed wrapper for the official YouTube IFrame Player API.
+- `src/components/CornetMusic.tsx`: Cornet Music interface, YouTube/local playback, queue and playlist controls.
+- `src/store/music-library.ts`: Zustand store for queue, favorites, playlists, history and track metadata, persisted in localStorage.
+- `src/lib/music/youtube-iframe.ts`: singleton loader and typed wrapper for the official YouTube IFrame Player API.
 - `src/lib/music/youtube-music.ts`: typed client for the Cornet Music Search Worker; its URL can be overridden with `VITE_CORNET_MUSIC_SEARCH_URL`.
-- `src/lib/music/storage.ts`: localStorage metadata plus IndexedDB blob storage for imported audio files.
+- `src/lib/music/storage.ts`: legacy localStorage migration helpers plus IndexedDB blob storage for imported audio files.
 - `src/lib/music/types.ts`: normalized music entities.
 - `src/components/cornet-music-v2.css`: responsive Cornet Studio presentation.
 - `workers/music-search/src/index.js`: Cloudflare Worker that calls the unofficial YouTube Music Innertube search endpoint.
@@ -24,7 +26,7 @@ This is a server-side adapter, not an official YouTube Music API. Innertube is u
 
 ## Privacy
 
-Favorites, playlists and listening history remain in this browser's localStorage. Imported audio file blobs are stored in IndexedDB (`cornet-music-library`, object store `local-audio`). Temporary object URLs are recreated when Cornet Music loads and are never persisted. The app requests persistent browser storage when the Storage API supports it, but the browser may still deny the request or remove site data under user/browser storage management. Audio files and library data are not sent to Cornet's Supabase project. Clearing site data or using another browser/device will not sync this library.
+Favorites, playlists, queue, listening history and track metadata are persisted by Zustand in this browser's localStorage. Imported audio file blobs are stored in IndexedDB (`cornet-music-library`, object store `local-audio`). Temporary object URLs are recreated when Cornet Music loads and are never persisted. The app requests persistent browser storage when the Storage API supports it, but the browser may still deny the request or remove site data under user/browser storage management. Audio files and library data are not sent to Cornet's Supabase project. Clearing site data or using another browser/device will not sync this library.
 
 ## Playback limitations
 
@@ -34,8 +36,11 @@ Imported local files play through the browser's native `HTMLAudioElement`, indep
 
 1. Open the Worker `/health` URL and confirm it returns JSON with `ok: true`.
 2. Send a POST request to `/v1/search` with a query and confirm that the response contains a `tracks` array.
-3. Test `/music` in both the Lovable preview and production domain.\n4. Search for a video that permits embedding, select it, and verify that the visible YouTube surface loads and the custom play/pause, seek and volume controls respond.
-4. Import a small audio file, reload `/music`, and confirm the file remains listed and playable.
+3. Test `/music` in both the Lovable preview and production domain.
+4. Search for a video that permits embedding, select it, and verify that the visible YouTube surface loads and the custom play/pause, seek and volume controls respond.
+5. Add several tracks to the queue, reorder them with drag and drop, remove one, and verify next/previous behavior.
+6. Create a playlist, add tracks from search results, reload, and verify its contents remain available.
+7. Import a small audio file, reload `/music`, and confirm the file remains listed and playable.
 5. Remove one imported file and confirm it disappears after reloading.
 6. Clear the local music library and confirm both localStorage metadata and IndexedDB audio blobs are removed.
 7. If upstream search breaks, update only the Worker provider adapter; keep the browser contract stable.
