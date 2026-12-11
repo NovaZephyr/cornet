@@ -247,3 +247,181 @@ html[data-theme="liquid-glass"] .cmv-player .cmv-play {
   html[data-theme="liquid-glass"] .cmv-player,
   html[data-theme="liquid-glass"] .cmv-player-placeholder { border-radius: 18px 18px 0 0; }
 }
+
+/* ---- Secondary pages: community, downloads, channel, admin and messaging ---- */
+html[data-theme="liquid-glass"] .cn-community-page,
+html[data-theme="liquid-glass"] .cn-downloads-page,
+html[data-theme="liquid-glass"] .cn-admin-page,
+html[data-theme="liquid-glass"] .cn-cosmephant-partner {
+  color: #19324f;
+}
+html[data-theme="liquid-glass"] .cn-community-hero,
+html[data-theme="liquid-glass"] .cn-downloads-hero,
+html[data-theme="liquid-glass"] .cn-download-card,
+html[data-theme="liquid-glass"] .cn-download-ios,
+html[data-theme="liquid-glass"] .cn-admin-header,
+html[data-theme="liquid-glass"] .cn-admin-card,
+html[data-theme="liquid-glass"] .cn-admin-stat,
+html[data-theme="liquid-glass"] .cn-community-card,
+html[data-theme="liquid-glass"] .cn-cosmephant-partner .cn-cosmephant-hero,
+html[data-theme="liquid-glass"] .cn-cosmephant-partner .cn-cosmephant-section,
+html[data-theme="liquid-glass"] .cn-cosmephant-partner .cn-cosmephant-benefit {
+  border: 1px solid rgb(255 255 255 / 78%);
+  background: rgb(255 255 255 / 60%);
+  color: #243e5b;
+  box-shadow: 0 12px 32px rgb(39 75 118 / 8%), inset 0 1px 0 rgb(255 255 255 / 82%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+}
+html[data-theme="liquid-glass"] .cn-community-hero,
+html[data-theme="liquid-glass"] .cn-downloads-hero {
+  position: relative; overflow: hidden; border-radius: 26px;
+}
+html[data-theme="liquid-glass"] .cn-community-pill {
+  border: 1px solid rgb(255 255 255 / 88%);
+  background: rgb(255 255 255 / 72%);
+  color: #176fc2; box-shadow: inset 0 1px 0 #fff, 0 4px 12px rgb(39 75 118 / 7%);
+}
+html[data-theme="liquid-glass"] .cn-community-intro h2,
+html[data-theme="liquid-glass"] .cn-downloads-page h1,
+html[data-theme="liquid-glass"] .cn-downloads-page h2,
+html[data-theme="liquid-glass"] .cn-admin-page h1,
+html[data-theme="liquid-glass"] .cn-admin-page h2 { color: #19324f; }
+html[data-theme="liquid-glass"] .cn-community-tabs [role="tablist"],
+html[data-theme="liquid-glass"] .cn-admin-tabs [role="tablist"] {
+  gap: 6px; padding: 6px; border: 1px solid rgb(255 255 255 / 82%);
+  border-radius: 18px; background: rgb(232 242 254 / 60%);
+  box-shadow: inset 0 1px 0 #fff, 0 7px 20px rgb(39 75 118 / 7%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+}
+html[data-theme="liquid-glass"] .cn-community-tabs [role="tab"],
+html[data-theme="liquid-glass"] .cn-admin-tabs [role="tab"] {
+  min-height: 38px; border: 1px solid transparent; border-radius: 999px;
+  color: #55718e; background: transparent; white-space: nowrap;
+}
+html[data-theme="liquid-glass"] .cn-community-tabs [role="tab"][data-state="active"],
+html[data-theme="liquid-glass"] .cn-admin-tabs [role="tab"][data-state="active"] {
+  border-color: rgb(255 255 255 / 90%); background: rgb(255 255 255 / 92%);
+  color: #0874dc; box-shadow: 0 4px 14px rgb(39 75 118 / 10%), inset 0 1px 0 #fff;
+}
+html[data-theme="liquid-glass"] .cn-download-card {
+  border-radius: 24px; transition: transform .2s ease, box-shadow .2s ease;
+}
+html[data-theme="liquid-glass"] .cn-download-card:hover {
+  transform: translateY(-2px); box-shadow: 0 18px 40px rgb(39 75 118 / 12%), inset 0 1px 0 #fff;
+}
+html[data-theme="liquid-glass"] .cn-download-card-featured {
+  background: linear-gradient(135deg, rgb(255 255 255 / 78%), rgb(220 238 255 / 66%));
+}
+html[data-theme="liquid-glass"] .cn-download-card a,
+html[data-theme="liquid-glass"] .cn-download-ios a {
+  border-radius: 999px;
+}
+html[data-theme="liquid-glass"] .cn-admin-page { max-width: 1440px; }
+html[data-theme="liquid-glass"] .cn-admin-stat { border-radius: 18px; }
+html[data-theme="liquid-glass"] .cn-admin-stat-icon {
+  border: 1px solid rgb(255 255 255 / 90%); border-radius: 13px;
+  background: linear-gradient(145deg,#fff,#dcecff); color: #0874dc;
+}
+html[data-theme="liquid-glass"] .cn-admin-user-row {
+  border-color: rgb(90 124 160 / 15%); border-radius: 14px;
+}
+html[data-theme="liquid-glass"] .cn-admin-page input,
+html[data-theme="liquid-glass"] .cn-admin-page textarea,
+html[data-theme="liquid-glass"] .cn-admin-page select {
+  color: #19324f; background: rgb(255 255 255 / 76%);
+}
+html[data-theme="liquid-glass"] .cn-admin-page [role="tabpanel"] { color: #29435f; }
+html[data-theme="liquid-glass"] .cn-retro-scope {
+  color: #19324f; background: transparent;
+}
+html[data-theme="liquid-glass"] .cn-retro-scope :is(h1,h2,h3,h4) { color: #19324f; }
+html[data-theme="liquid-glass"] .cn-retro-scope :is(p,span,small,label) { color: inherit; }
+html[data-theme="liquid-glass"] .cn-retro-scope :is([class*="panel"],[class*="card"],[class*="section"]) {
+  border-color: rgb(255 255 255 / 76%);
+}
+html[data-theme="liquid-glass"] .cn-messenger-chrome,
+html[data-theme="liquid-glass"] .cn-messenger-promo,
+html[data-theme="liquid-glass"] .cn-messenger-tabs,
+html[data-theme="liquid-glass"] .cn-messenger-chat-layout {
+  border: 1px solid rgb(255 255 255 / 76%);
+  border-radius: 22px; background: rgb(255 255 255 / 58%); color: #23415f;
+  box-shadow: 0 12px 34px rgb(39 75 118 / 9%), inset 0 1px 0 #fff;
+  -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
+}
+html[data-theme="liquid-glass"] .cn-messenger-chat-layout {
+  overflow: hidden; background: rgb(239 247 255 / 78%); color: #19324f;
+}
+html[data-theme="liquid-glass"] .cn-messenger-chat-layout :is(.bg-\[\#101116\],.bg-\[\#1e1f2a\],.bg-\[\#20212d\]) {
+  background: rgb(232 242 254 / 74%) !important; color: #23415f !important;
+}
+html[data-theme="liquid-glass"] .cn-messenger-chat-layout :is(.text-white,.text-white\/85,.text-white\/70,.text-white\/40,.text-white\/35,.text-white\/30) {
+  color: #526d89 !important;
+}
+html[data-theme="liquid-glass"] .cn-messenger-chat-layout :is(input,textarea) {
+  border: 1px solid rgb(255 255 255 / 84%); border-radius: 14px;
+  background: rgb(255 255 255 / 76%); color: #19324f;
+}
+html[data-theme="liquid-glass"] .cn-messenger-chat-layout button {
+  border-radius: 999px;
+}
+html[data-theme="liquid-glass"] .cn-shorts-page { color: #19324f; }
+html[data-theme="liquid-glass"] .cn-shorts-header {
+  border: 1px solid rgb(255 255 255 / 80%); border-radius: 20px;
+  background: rgb(255 255 255 / 62%); color: #19324f;
+  box-shadow: 0 10px 28px rgb(39 75 118 / 8%), inset 0 1px 0 #fff;
+  -webkit-backdrop-filter: blur(18px) saturate(150%); backdrop-filter: blur(18px) saturate(150%);
+}
+html[data-theme="liquid-glass"] .cn-shorts-navigation button,
+html[data-theme="liquid-glass"] .cn-shorts-upload {
+  border: 1px solid rgb(255 255 255 / 82%); border-radius: 999px;
+  background: rgb(255 255 255 / 68%); color: #176fc2;
+  box-shadow: inset 0 1px 0 #fff, 0 5px 14px rgb(39 75 118 / 8%);
+}
+html[data-theme="liquid-glass"] .cn-shorts-card {
+  border: 1px solid rgb(255 255 255 / 64%); border-radius: 24px;
+  box-shadow: 0 18px 42px rgb(24 51 84 / 15%);
+}
+html[data-theme="liquid-glass"] .cn-studio-sidebar,
+html[data-theme="liquid-glass"] .cn-studio-navigation-drawer {
+  border-color: rgb(255 255 255 / 72%); background: rgb(232 242 254 / 76%);
+  color: #29435f; -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+}
+html[data-theme="liquid-glass"] .cn-studio-sidebar :is(button,a),
+html[data-theme="liquid-glass"] .cn-studio-navigation-drawer :is(button,a) { color: #526d89; }
+html[data-theme="liquid-glass"] .cn-studio-sidebar :is(button,a):hover,
+html[data-theme="liquid-glass"] .cn-studio-navigation-drawer :is(button,a):hover {
+  background: rgb(255 255 255 / 74%); color: #0874dc;
+}
+html[data-theme="liquid-glass"] .cn-studio-mobile-nav {
+  padding: 5px; border: 1px solid rgb(255 255 255 / 82%); border-radius: 18px;
+  background: rgb(235 244 255 / 78%); box-shadow: 0 8px 24px rgb(39 75 118 / 8%);
+  -webkit-backdrop-filter: blur(20px) saturate(155%); backdrop-filter: blur(20px) saturate(155%);
+}
+html[data-theme="liquid-glass"] .cn-studio-mobile-nav button {
+  border-radius: 999px; color: #526d89;
+}
+@media (max-width: 760px) {
+  html[data-theme="liquid-glass"] .cn-community-page,
+  html[data-theme="liquid-glass"] .cn-downloads-page,
+  html[data-theme="liquid-glass"] .cn-admin-page { padding-inline: 12px; }
+  html[data-theme="liquid-glass"] .cn-admin-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  html[data-theme="liquid-glass"] .cn-admin-header { flex-direction: column; align-items: stretch; }
+  html[data-theme="liquid-glass"] .cn-download-card { min-height: 0; padding: 20px; }
+  html[data-theme="liquid-glass"] .cn-messenger-chat-layout {
+    height: calc(100dvh - 180px); min-height: 420px; border-radius: 18px;
+  }
+}
+@media (max-width: 420px) {
+  html[data-theme="liquid-glass"] .cn-admin-stats { gap: 8px; }
+  html[data-theme="liquid-glass"] .cn-admin-stat { padding: 10px; }
+}
+@supports not ((backdrop-filter: blur(1px))) {
+  html[data-theme="liquid-glass"] .cn-community-hero,
+  html[data-theme="liquid-glass"] .cn-download-card,
+  html[data-theme="liquid-glass"] .cn-admin-card,
+  html[data-theme="liquid-glass"] .cn-messenger-chat-layout {
+    background: #edf5ff;
+  }
+}
