@@ -147,7 +147,13 @@ export function CornetMusic() {
             youtubePlayerRef.current = target;
             youtubeLoadedIdRef.current = currentRef.current?.videoId ?? null;
             target.setVolume(volumeRef.current);
-            target.playVideo();
+            const latestTrack = currentRef.current;
+            if (latestTrack && latestTrack.source !== "local" && latestTrack.videoId !== initialTrack.videoId) {
+              youtubeLoadedIdRef.current = latestTrack.videoId;
+              target.loadVideoById(latestTrack.videoId);
+            } else {
+              target.playVideo();
+            }
             setYoutubeReady(true);
           },
           onStateChange: ({ data, target }) => {
@@ -175,7 +181,7 @@ export function CornetMusic() {
       player?.destroy();
       setYoutubeReady(false);
     };
-  }, [isYoutubeCurrent]);
+  }, [isYoutubeCurrent, addHistory]);
 
   useEffect(() => {
     if (!isYoutubeCurrent || !youtubeReady || !current) return;
