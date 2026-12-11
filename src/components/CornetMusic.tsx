@@ -132,7 +132,7 @@ export function CornetMusic() {
     };
   }, []);
 
-  useEffect(() => { if (audioRef.current) audioRef.current.volume = volume / 100; }, [volume]);
+  useEffect(() => { if (audioRef.current) audioRef.current.volume = volume / 100; if (crossfadeAudioRef.current) crossfadeAudioRef.current.volume = volume / 100; }, [volume]);
 
   useEffect(() => {
     if (!current) {
@@ -258,6 +258,7 @@ export function CornetMusic() {
     crossfadeStartedRef.current = null;
     setCurrent(track); setElapsed(0); setDuration(0); setExpanded(false);
     const audio = audioRef.current;
+    if (audio) audio.volume = volumeRef.current / 100;
     if (track.source === "local" && track.audioUrl) {
       youtubePlayerRef.current?.pauseVideo();
       if (audio) { audio.src = track.audioUrl; void audio.play().catch(() => setError("El navegador no pudo reproducir este archivo.")); }
@@ -484,7 +485,7 @@ export function CornetMusic() {
     return () => handlers.forEach(([action]) => {
       try { session.setActionHandler(action, null); } catch { /* unsupported action */ }
     });
-  }, [current?.videoId, artworkSrc, playing, elapsed, duration]);
+  }, [current?.videoId, artworkSrc, shuffle, repeatMode, duration]);
 
   useEffect(() => {
     if (!("mediaSession" in navigator) || !duration || !current) return;
