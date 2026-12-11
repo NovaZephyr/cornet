@@ -410,7 +410,8 @@ export function CornetMusic() {
   };
   const previous = () => {
     if (!current) return;
-    if (elapsed > 3) { if (current.source === "local" && audioRef.current) audioRef.current.currentTime = 0; else youtubePlayerRef.current?.seekTo(0, true); return; }
+    const position = current.source === "local" ? (audioRef.current?.currentTime ?? elapsed) : (youtubePlayerRef.current?.getCurrentTime() ?? elapsed);
+    if (position > 3) { if (current.source === "local" && audioRef.current) audioRef.current.currentTime = 0; else youtubePlayerRef.current?.seekTo(0, true); return; }
     const index = queue.findIndex((track) => track.videoId === current.videoId);
     if (index > 0) playTrack(queue[index - 1]);
   };
@@ -451,7 +452,10 @@ export function CornetMusic() {
     else youtubePlayerRef.current?.seekTo(target, true);
     setElapsed(target);
   };
-  const seekBy = (delta: number) => seekTo(elapsed + delta);
+  const seekBy = (delta: number) => {
+    const base = currentRef.current?.source === "local" ? (audioRef.current?.currentTime ?? elapsed) : (youtubePlayerRef.current?.getCurrentTime() ?? elapsed);
+    seekTo(base + delta);
+  };
 
   useEffect(() => {
     if (!current || !("mediaSession" in navigator)) return;
@@ -501,7 +505,7 @@ export function CornetMusic() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+      if (target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A"].includes(target.tagName))) return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.code === "Space") {
         event.preventDefault();
