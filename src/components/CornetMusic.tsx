@@ -317,7 +317,7 @@ export function CornetMusic() {
     incoming.volume = 0;
     incoming.onplay = () => setPlaying(true);
     incoming.onpause = () => setPlaying(false);
-    incoming.ontimeupdate = () => setElapsed(incoming.currentTime || 0);
+    incoming.ontimeupdate = () => { setElapsed(incoming.currentTime || 0); crossfadeRef.current(); };
     incoming.onloadedmetadata = () => setDuration(Number.isFinite(incoming.duration) ? incoming.duration : 0);
     incoming.onended = () => advanceRef.current();
     crossfadeAudioRef.current = incoming;
