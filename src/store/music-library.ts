@@ -14,6 +14,7 @@ type MusicLibraryState = {
   reorderQueue: (from: number, to: number) => void;
   setQueue: (tracks: MusicTrack[]) => void;
   rememberTracks: (tracks: MusicTrack[]) => void;
+  restoreLocalTracks: (tracks: MusicTrack[]) => void;
   toggleFavorite: (track: MusicTrack) => void;
   addHistory: (track: MusicTrack) => void;
   createPlaylist: (name: string, firstTrack?: MusicTrack) => string;
